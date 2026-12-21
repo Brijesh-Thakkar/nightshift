@@ -12,4 +12,4 @@ if [ ! -x "$gitleaks" ]; then
 fi
 
 cd "$root"
-exec "$gitleaks" git --pre-commit --staged --redact
+exec "$gitleaks" git --pre-commit --staged --redact --verbose

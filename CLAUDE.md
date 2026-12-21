@@ -59,6 +59,8 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make workflows`: check the GitHub workflows with actionlint and zizmor
 - `make vulns`: check `uv.lock` for known vulnerabilities. It needs `api.osv.dev`. Trust the exit code, not the printed count.
 - `make scan`: run secrets, workflows and vulns
+- `make dev-api`: serve the API on `127.0.0.1:8000` with a throwaway Postgres. Ctrl+C stops both and deletes the data.
+- `make openapi`: regenerate `apps/api/openapi.json` after changing a route or schema
 
 They use only the tools in `.tools`. Only `make bootstrap` downloads those.
 
