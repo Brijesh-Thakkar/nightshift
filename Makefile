@@ -78,3 +78,7 @@ scan: secrets workflows vulns
 .PHONY: openapi
 openapi: require-uv
 	$(RUN) python scripts/export_openapi.py
+
+.PHONY: dev-api
+dev-api: require-uv
+	$(RUN) python scripts/dev_api.py
