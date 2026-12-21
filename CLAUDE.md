@@ -48,3 +48,14 @@ Each directory's `README.md` states what it may depend on. `packages/agent` must
 Only commands that work today are listed. Add a command when it starts working.
 
 - Run all tests: `python3 -m unittest discover -s tests -v`
+
+## Coding rules
+
+- Write the test first and see it fail for the expected reason.
+- Use strict types.
+- Use strict schemas at every boundary.
+- Look up current stable versions and official docs before adding a dependency.
+- Pin exact versions in lock files.
+- Cite the paper in the docstring of a module that implements its finding.
+- Never weaken a security control to make a test pass.
+- Never invent results.
