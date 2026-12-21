@@ -42,3 +42,9 @@ nightshift/
 Addition to the PRD tree: `tests/` holds repository-wide checks.
 
 Each directory's `README.md` states what it may depend on. `packages/agent` must not import `apps/executor` or `lab/faults`.
+
+## Commands
+
+Only commands that work today are listed. Add a command when it starts working.
+
+- Run all tests: `python3 -m unittest discover -s tests -v`
