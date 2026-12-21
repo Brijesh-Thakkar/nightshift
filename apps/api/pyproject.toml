@@ -1,0 +1,15 @@
+[project]
+name = "nightshift-api"
+version = "0.0.0"
+description = "Control plane for sign-in, reads and approvals."
+requires-python = "==3.15.*"
+dependencies = [
+  "nightshift-core",
+]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+nightshift-core = { workspace = true }
