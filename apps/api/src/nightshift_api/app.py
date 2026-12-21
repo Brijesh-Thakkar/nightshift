@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 from fastapi import FastAPI
 
@@ -9,7 +10,7 @@ from nightshift_api.db import Database
 from nightshift_api.errors import ErrorResponse, install_error_handlers
 from nightshift_api.middleware import RequestMiddleware
 from nightshift_api.policy import declared_routes
-from nightshift_api.routes import router
+from nightshift_api.routes import SERVICE, router
 from nightshift_api.settings import Settings, load_settings
 
 
@@ -28,6 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(
         title="NightShift API",
+        version=version(SERVICE),
         lifespan=lifespan,
         # No interactive docs and no schema route. openapi.json is a committed file.
         openapi_url=None,
