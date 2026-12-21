@@ -47,7 +47,17 @@ Each directory's `README.md` states what it may depend on. `packages/agent` must
 
 Only commands that work today are listed. Add a command when it starts working.
 
-- Run all tests: `python3 -m unittest discover -s tests -v`
+- `make setup`: install the locked packages into `.venv`
+- `make fmt`: format the code
+- `make lint`: run ruff
+- `make types`: run mypy in strict mode
+- `make imports`: check the import boundaries
+- `make test`: run the tests
+- `make check`: run lint, format check, types, imports and tests, stopping at the first failure
+
+They use `.tools/bin/uv` and the Python in `.tools/python`, and never download either one.
+
+`git status` in the sandbox lists placeholder files that aren't part of the repository, such as `.bashrc`, `.mcp.json` and `.claude/agents`. Never stage, delete or ignore them.
 
 ## Coding rules
 
