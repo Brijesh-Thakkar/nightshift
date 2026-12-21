@@ -47,6 +47,7 @@ Each directory's `README.md` states what it may depend on. `packages/agent` must
 
 Only commands that work today are listed. Add a command when it starts working.
 
+- `make bootstrap`: install the pinned tools and Python into `.tools`. It downloads only what is missing, and needs access to GitHub.
 - `make setup`: install the locked packages into `.venv`
 - `make fmt`: format the code
 - `make lint`: run ruff
@@ -54,8 +55,12 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make imports`: check the import boundaries
 - `make test`: run the tests
 - `make check`: run lint, format check, types, imports and tests, stopping at the first failure
+- `make secrets`: scan the full git history for secrets
+- `make workflows`: check the GitHub workflows with actionlint and zizmor
+- `make vulns`: check `uv.lock` for known vulnerabilities. It needs `api.osv.dev`. Trust the exit code, not the printed count.
+- `make scan`: run secrets, workflows and vulns
 
-They use `.tools/bin/uv` and the Python in `.tools/python`, and never download either one.
+They use only the tools in `.tools`. Only `make bootstrap` downloads those.
 
 `git status` in the sandbox lists placeholder files that aren't part of the repository, such as `.bashrc`, `.mcp.json` and `.claude/agents`. Never stage, delete or ignore them.
 
@@ -77,6 +82,8 @@ They use `.tools/bin/uv` and the Python in `.tools/python`, and never download e
 - Run `git diff --cached` before each commit.
 - Use Conventional Commits, imperative, under 72 characters.
 - No AI co-author trailers. Never amend, squash, rebase or force anything.
+- Never use `--no-verify`. If the pre-commit hook blocks a commit, stop and tell the user.
+- Once the repository is on GitHub, every change goes through a branch and a pull request. Merge with a merge commit so the small commits survive.
 - If git has no `user.name` or `user.email`, stop and ask the user. Don't set them.
 
 ## Non-negotiables
