@@ -1,0 +1,53 @@
+[project]
+name = "nightshift"
+version = "0.0.0"
+description = "Workspace root for NightShift. It holds tooling only."
+requires-python = "==3.15.*"
+dependencies = [
+  "nightshift-agent",
+  "nightshift-api",
+  "nightshift-core",
+  "nightshift-evals",
+  "nightshift-executor",
+  "nightshift-faults",
+  "nightshift-recorder",
+  "nightshift-telemetry",
+  "nightshift-worker",
+]
+
+[dependency-groups]
+dev = [
+  "import-linter>=2.17",
+  "mypy>=2.4.1",
+  "pytest>=9.2.0",
+  "ruff>=0.17.7",
+]
+
+[tool.uv]
+package = false
+required-version = "==0.14.0"
+exclude-newer = "7 days"
+
+[tool.uv.workspace]
+members = [
+  "packages/core",
+  "packages/telemetry",
+  "packages/agent",
+  "packages/evals",
+  "apps/api",
+  "apps/worker",
+  "apps/executor",
+  "lab/faults",
+  "lab/recorder",
+]
+
+[tool.uv.sources]
+nightshift-agent = { workspace = true }
+nightshift-api = { workspace = true }
+nightshift-core = { workspace = true }
+nightshift-evals = { workspace = true }
+nightshift-executor = { workspace = true }
+nightshift-faults = { workspace = true }
+nightshift-recorder = { workspace = true }
+nightshift-telemetry = { workspace = true }
+nightshift-worker = { workspace = true }
