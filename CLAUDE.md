@@ -9,3 +9,36 @@
 - If something is blocked by the sandbox or permissions, don't work around it. Stop and tell the user what was blocked.
 - Install nothing. Don't run `git push` or `gh`, and don't add a remote.
 - Unix socket filtering is off in the sandbox. Never connect to the Docker socket or any other local control socket unless a prompt explicitly allows it.
+
+## Layout
+
+This is the planned tree from PRD section 4.5. Some files in it do not exist yet.
+
+```text
+nightshift/
+  CLAUDE.md  README.md  SECURITY.md  LICENSE
+  docs/            PRD.md  threat-model.md  adr/  learning/  runbooks/
+  apps/
+    api/           FastAPI control plane
+    worker/        agent worker entry point
+    edge/          Cloudflare Worker
+    web/           React app
+    executor/      the only code that can change the lab
+  packages/
+    core/          shared schemas, IDs, canonical JSON, policy engine
+    telemetry/     backends, tools, sanitizer
+    agent/         loop, ledger, verifier, LLM gateway, prompts/
+    evals/         scoring, baselines, statistics, red team
+  lab/
+    services/      the seven services and the payment provider stub
+    deploy/        manifests
+    faults/        fault definitions and injector
+    recorder/      bundle writer and validity checks
+  infra/           OpenTofu
+  results/         committed evaluation results with metadata
+  .github/workflows/
+```
+
+Addition to the PRD tree: `tests/` holds repository-wide checks.
+
+Each directory's `README.md` states what it may depend on. `packages/agent` must not import `apps/executor` or `lab/faults`.
