@@ -1,0 +1,220 @@
+"""Checks that every GitHub workflow follows the CI rules in SEC-25.
+
+The standard library has no YAML parser, so these checks read lines. They accept
+only the plain block style used in this repository and fail on anything else.
+zizmor and actionlint do the full parsing in `make workflows`.
+"""
+
+import re
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+USES_KEY = re.compile(r"""\buses["']?\s*:""")
+PINNED_USES = re.compile(
+    r"^\s*(?:- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(?:\.\d+)*$"
+)
+RUN_KEY = re.compile(r"""^(\s*(?:- )?)["']?run["']?\s*:""")
+
+
+def indent_of(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def code_lines(text: str) -> list[str]:
+    """Drop blank lines and lines that hold only a comment."""
+    return [
+        line
+        for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+
+def jobs(text: str) -> dict[str, list[str]]:
+    """Return the lines of each job, keyed by job ID."""
+    found: dict[str, list[str]] = {}
+    inside = False
+    current: list[str] = []
+    for line in code_lines(text):
+        if indent_of(line) == 0:
+            inside = line.startswith("jobs:")
+        elif inside and indent_of(line) == 2:
+            current = found.setdefault(line.strip().rstrip(":"), [])
+        elif inside:
+            current.append(line)
+    return found
+
+
+def steps(text: str) -> list[list[str]]:
+    """Return the lines of each list item that sits below a `steps:` key."""
+    found: list[list[str]] = []
+    steps_indent: int | None = None
+    item_indent: int | None = None
+    for line in code_lines(text):
+        indent = indent_of(line)
+        is_item = line.lstrip().startswith("- ")
+        if steps_indent is not None and (
+            indent < steps_indent or (indent == steps_indent and not is_item)
+        ):
+            steps_indent = item_indent = None
+        if line.strip() == "steps:":
+            steps_indent = indent
+        elif steps_indent is not None:
+            if is_item and item_indent in (None, indent):
+                item_indent = indent
+                found.append([line])
+            elif found:
+                found[-1].append(line)
+    return found
+
+
+def unpinned_actions(text: str) -> list[str]:
+    return [
+        line.strip()
+        for line in code_lines(text)
+        if USES_KEY.search(line) and not PINNED_USES.match(line)
+    ]
+
+
+def permission_and_timeout_problems(text: str) -> list[str]:
+    problems = []
+    if "permissions: {}" not in text.splitlines():
+        problems.append("top level: permissions: {} is missing")
+    found = jobs(text)
+    if not found:
+        problems.append("no jobs found")
+    for job, lines in found.items():
+        if not any(re.match(r"^ {4}permissions:", line) for line in lines):
+            problems.append(f"{job}: permissions is missing")
+        if not any(re.match(r"^ {4}timeout-minutes: \d+$", line) for line in lines):
+            problems.append(f"{job}: timeout-minutes is missing")
+    return problems
+
+
+def forbidden_triggers(text: str) -> list[str]:
+    return [name for name in ("pull_request_target", "workflow_run") if name in text]
+
+
+def checkouts_that_keep_credentials(text: str) -> list[str]:
+    checkouts = sum("actions/checkout" in line for line in code_lines(text))
+    found = [step for step in steps(text) if "actions/checkout" in "".join(step)]
+    if len(found) != checkouts:
+        return ["a checkout is written in a style this check can't read"]
+    return [
+        step[0].strip()
+        for step in found
+        if "persist-credentials: false" not in [line.strip() for line in step]
+    ]
+
+
+def expressions_in_run(text: str) -> list[str]:
+    problems = []
+    run_indent: int | None = None
+    for line in code_lines(text):
+        match = RUN_KEY.match(line)
+        if match:
+            run_indent = len(match.group(1))
+        elif run_indent is not None and indent_of(line) <= run_indent:
+            run_indent = None
+        if run_indent is not None and "${{" in line:
+            problems.append(line.strip())
+    return problems
+
+
+CHECKS: dict[str, Callable[[str], list[str]]] = {
+    "actions are pinned": unpinned_actions,
+    "permissions and timeouts are set": permission_and_timeout_problems,
+    "dangerous triggers are absent": forbidden_triggers,
+    "checkouts drop credentials": checkouts_that_keep_credentials,
+    "run steps hold no expressions": expressions_in_run,
+}
+
+SHA = "0123456789abcdef0123456789abcdef01234567"
+GOOD = f"""\
+name: sample
+on:
+  pull_request:
+permissions: {{}}
+jobs:
+  one:
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@{SHA} # v1.2.3
+        with:
+          persist-credentials: false
+      - name: build
+        run: |
+          make build
+"""
+
+
+class WorkflowTest(unittest.TestCase):
+    def test_workflows_exist(self) -> None:
+        names = {path.name for path in WORKFLOWS.glob("*")}
+        self.assertLessEqual({"ci.yml", "security.yml"}, names)
+
+    def test_every_workflow_passes_every_check(self) -> None:
+        for path in sorted(WORKFLOWS.glob("*.y*ml")):
+            text = path.read_text(encoding="utf-8")
+            for name, check in CHECKS.items():
+                with self.subTest(workflow=path.name, check=name):
+                    self.assertEqual(check(text), [])
+
+
+class CheckTest(unittest.TestCase):
+    """The checks themselves must catch each bad pattern."""
+
+    def test_good_sample_passes(self) -> None:
+        for name, check in CHECKS.items():
+            with self.subTest(check=name):
+                self.assertEqual(check(GOOD), [])
+
+    def test_bad_samples_fail(self) -> None:
+        pinned = f"actions/checkout@{SHA} # v1.2.3"
+        samples = (
+            ("actions are pinned", pinned, "actions/checkout@v1"),
+            ("actions are pinned", pinned, f"actions/checkout@{SHA}"),
+            ("actions are pinned", f"uses: {pinned}", '"uses": a/b@v1'),
+            ("permissions and timeouts are set", "permissions: {}", ""),
+            ("permissions and timeouts are set", "    timeout-minutes: 10\n", ""),
+            (
+                "permissions and timeouts are set",
+                "    permissions:\n      contents: read\n",
+                "",
+            ),
+            (
+                "dangerous triggers are absent",
+                "  pull_request:",
+                "  pull_request_target:",
+            ),
+            ("dangerous triggers are absent", "  pull_request:", "  workflow_run:"),
+            (
+                "checkouts drop credentials",
+                "persist-credentials: false",
+                "persist-credentials: true",
+            ),
+            (
+                "checkouts drop credentials",
+                "          persist-credentials: false\n",
+                "",
+            ),
+            ("run steps hold no expressions", "make build", "echo ${{ github.ref }}"),
+            (
+                "run steps hold no expressions",
+                "run: |\n          make build",
+                "run: echo ${{ github.ref }}",
+            ),
+        )
+        for name, old, new in samples:
+            with self.subTest(check=name, replaced=old, by=new):
+                self.assertIn(old, GOOD)
+                self.assertNotEqual(CHECKS[name](GOOD.replace(old, new)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
