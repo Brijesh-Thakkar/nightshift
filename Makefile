@@ -36,3 +36,10 @@ imports: require-uv
 .PHONY: test
 test: require-uv
 	$(RUN) pytest
+
+.PHONY: fmt-check
+fmt-check: require-uv
+	$(RUN) ruff format --check .
+
+.PHONY: check
+check: lint fmt-check types imports test
