@@ -113,9 +113,18 @@ def test_setting_keys_have_a_length_limit(
         connection.execute("INSERT INTO settings (key, value) VALUES (%s, '1')", (key,))
 
 
-@pytest.mark.parametrize("url", ["", "postgresql://user@db.example.invalid/app"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "postgresql://user@db.example.invalid/app",
+        "postgresql://user@/app?host=/tmp,db.example.invalid",
+        "postgresql://user@/app?host=/tmp&hostaddr=192.0.2.1",
+    ],
+)
 def test_migrations_refuse_a_missing_or_unverified_url(url: str) -> None:
     with pytest.raises(RuntimeError) as caught:
         run_alembic(url, "upgrade", "head")
     assert "NIGHTSHIFT_MIGRATION_DATABASE_URL" in str(caught.value)
+    assert "use a Unix socket" in str(caught.value) or not url
     assert "db.example.invalid" not in str(caught.value)
