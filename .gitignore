@@ -13,6 +13,9 @@
 *.der
 *.jks
 
+# Local toolchain (uv and Python)
+.tools/
+
 # Python
 __pycache__/
 *.py[cod]
