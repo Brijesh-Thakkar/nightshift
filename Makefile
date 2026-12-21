@@ -65,3 +65,9 @@ secrets: require-scanners
 workflows: require-scanners require-uv
 	.tools/bin/actionlint
 	$(RUN) zizmor --offline --persona=pedantic .github
+
+# Trust the exit code only: the report can say "0 vulnerabilities" when the
+# database was unreachable.
+.PHONY: vulns
+vulns: require-scanners
+	.tools/bin/osv-scanner scan source --lockfile uv.lock
