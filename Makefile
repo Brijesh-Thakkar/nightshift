@@ -16,3 +16,7 @@ require-uv:
 .PHONY: setup
 setup: require-uv
 	$(UV) sync --locked
+
+.PHONY: fmt
+fmt: require-uv
+	$(RUN) ruff format .
