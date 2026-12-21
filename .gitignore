@@ -1,0 +1,62 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Node
+node_modules/
+*.tsbuildinfo
+npm-debug.log*
+
+# OpenTofu state, plans and local variables (keep .terraform.lock.hcl)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+
+# Caches
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.eslintcache
+.wrangler/
+
+# Coverage
+.coverage
+.coverage.*
+coverage/
+coverage.xml
+htmlcov/
+
+# Build output
+build/
+dist/
+
+# Local incident bundles
+/bundles/
+
+# Personal Claude Code settings
+.claude/settings.local.json
