@@ -77,11 +77,13 @@ select = [
 
 [tool.mypy]
 strict = true
+plugins = ["pydantic.mypy"]
 files = [
   "packages/core/src",
   "packages/telemetry/src",
   "packages/agent/src",
   "packages/evals/src",
+  "apps/api/migrations",
   "apps/api/src",
   "apps/worker/src",
   "apps/executor/src",
