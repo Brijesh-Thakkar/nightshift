@@ -1,0 +1,32 @@
+name: security
+
+on:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays at 04:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: weekly scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # to check out the code
+    steps:
+      - name: Check out the full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the pinned tools
+        run: make bootstrap
+      - name: Install the locked packages
+        run: make setup
+      - name: Secrets, workflows and vulnerabilities
+        run: make scan
