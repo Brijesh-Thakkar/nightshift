@@ -71,3 +71,18 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest tests check results
+
+[tool.mypy]
+strict = true
+files = [
+  "packages/core/src",
+  "packages/telemetry/src",
+  "packages/agent/src",
+  "packages/evals/src",
+  "apps/api/src",
+  "apps/worker/src",
+  "apps/executor/src",
+  "lab/faults/src",
+  "lab/recorder/src",
+  "tests",
+]
