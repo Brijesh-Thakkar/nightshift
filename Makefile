@@ -9,9 +9,13 @@ export UV_PYTHON_DOWNLOADS := never
 .PHONY: require-uv
 require-uv:
 	@test -x $(UV) || { \
-		echo "uv is missing. Put uv 0.14.0 at $(UV), then try again. Nothing was downloaded." >&2; \
+		echo "uv is missing at $(UV). Run 'make bootstrap' first." >&2; \
 		exit 1; \
 	}
+
+.PHONY: bootstrap
+bootstrap:
+	scripts/bootstrap.sh
 
 .PHONY: setup
 setup: require-uv
@@ -48,7 +52,7 @@ check: lint fmt-check types imports test
 require-scanners:
 	@for tool in gitleaks actionlint osv-scanner; do \
 		test -x .tools/bin/$$tool || { \
-			echo "$$tool is missing at .tools/bin/$$tool. Nothing was scanned." >&2; \
+			echo "$$tool is missing at .tools/bin/$$tool. Run 'make bootstrap' first." >&2; \
 			exit 1; \
 		}; \
 	done
