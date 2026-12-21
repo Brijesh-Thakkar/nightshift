@@ -68,3 +68,16 @@ Only commands that work today are listed. Add a command when it starts working.
 - Use Conventional Commits, imperative, under 72 characters.
 - No AI co-author trailers. Never amend, squash, rebase or force anything.
 - If git has no `user.name` or `user.email`, stop and ask the user. Don't set them.
+
+## Non-negotiables
+
+1. The agent never gets a shell, `kubectl`, raw SQL, or a general HTTP tool.
+2. The agent process holds no credential that can change anything.
+3. Every state-changing action comes from a fixed list, passes a policy check in code, and needs a human approval tied to that exact action.
+4. All telemetry is treated as attacker-controlled text.
+5. No long-lived cloud keys in GitHub. Use OIDC.
+6. No secret in the repository, in logs, in prompts or in recorded incidents.
+7. The public demo can't execute anything, and visitors can't send free text to the model.
+8. Every LLM run has hard limits on turns, tokens, time and money.
+9. Baselines and the scoring code exist before the agent does.
+10. Test incidents are never used for tuning.
