@@ -28,3 +28,7 @@ lint: require-uv
 .PHONY: types
 types: require-uv
 	$(RUN) mypy
+
+.PHONY: imports
+imports: require-uv
+	$(RUN) lint-imports
