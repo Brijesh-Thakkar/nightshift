@@ -60,3 +60,8 @@ require-scanners:
 .PHONY: secrets
 secrets: require-scanners
 	.tools/bin/gitleaks git --redact --no-banner
+
+.PHONY: workflows
+workflows: require-scanners require-uv
+	.tools/bin/actionlint
+	$(RUN) zizmor --offline --persona=pedantic .github
