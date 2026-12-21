@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "disableBypassPermissionsMode": "disable",
+    "allow": [
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(python3 -m unittest *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Edit(/docs/PRD.md)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowAllUnixSockets": true
+    }
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  }
+}
