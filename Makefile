@@ -32,3 +32,7 @@ types: require-uv
 .PHONY: imports
 imports: require-uv
 	$(RUN) lint-imports
+
+.PHONY: test
+test: require-uv
+	$(RUN) pytest
