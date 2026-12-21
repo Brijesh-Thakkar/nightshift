@@ -43,3 +43,16 @@ fmt-check: require-uv
 
 .PHONY: check
 check: lint fmt-check types imports test
+
+.PHONY: require-scanners
+require-scanners:
+	@for tool in gitleaks actionlint osv-scanner; do \
+		test -x .tools/bin/$$tool || { \
+			echo "$$tool is missing at .tools/bin/$$tool. Nothing was scanned." >&2; \
+			exit 1; \
+		}; \
+	done
+
+.PHONY: secrets
+secrets: require-scanners
+	.tools/bin/gitleaks git --redact --no-banner
