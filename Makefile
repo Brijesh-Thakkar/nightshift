@@ -71,3 +71,6 @@ workflows: require-scanners require-uv
 .PHONY: vulns
 vulns: require-scanners
 	.tools/bin/osv-scanner scan source --lockfile uv.lock
+
+.PHONY: scan
+scan: secrets workflows vulns
