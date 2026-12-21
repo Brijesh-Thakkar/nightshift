@@ -8,9 +8,19 @@ The full plan is in [docs/PRD.md](docs/PRD.md).
 
 ## Development setup
 
-You need `make`, `git`, uv 0.14.0 at `.tools/bin/uv`, and Python 3.15.3 installed by uv in `.tools/python`. The Makefile uses only these copies and doesn't download them.
+You need Linux x86_64 with `make`, `git`, `curl` and `tar`. In a fresh clone, run:
 
 ```sh
-make setup   # install the locked packages into .venv
-make check   # lint, format check, types, import boundaries and tests
+make bootstrap                          # download the pinned tools and Python into .tools
+make setup                              # install the locked packages into .venv
+git config core.hooksPath .githooks     # scan every commit for secrets
 ```
+
+Then check your work:
+
+```sh
+make check   # lint, format check, types, import boundaries and tests
+make scan    # secrets, workflows and known vulnerabilities
+```
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
