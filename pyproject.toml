@@ -90,3 +90,137 @@ files = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers"]
+
+[tool.importlinter]
+root_packages = [
+  "nightshift_core",
+  "nightshift_telemetry",
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "core may import nothing"
+type = "forbidden"
+source_modules = ["nightshift_core"]
+forbidden_modules = [
+  "nightshift_telemetry",
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "telemetry may import core"
+type = "forbidden"
+source_modules = ["nightshift_telemetry"]
+forbidden_modules = [
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "agent may import core and telemetry"
+type = "forbidden"
+source_modules = ["nightshift_agent"]
+forbidden_modules = [
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "evals may import core, telemetry and agent"
+type = "forbidden"
+source_modules = ["nightshift_evals"]
+forbidden_modules = [
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "api may import core"
+type = "forbidden"
+source_modules = ["nightshift_api"]
+forbidden_modules = [
+  "nightshift_telemetry",
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "worker may import core, telemetry and agent"
+type = "forbidden"
+source_modules = ["nightshift_worker"]
+forbidden_modules = [
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "executor may import core"
+type = "forbidden"
+source_modules = ["nightshift_executor"]
+forbidden_modules = [
+  "nightshift_telemetry",
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_faults",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "faults may import core"
+type = "forbidden"
+source_modules = ["nightshift_faults"]
+forbidden_modules = [
+  "nightshift_telemetry",
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_recorder",
+]
+
+[[tool.importlinter.contracts]]
+name = "recorder may import core and telemetry"
+type = "forbidden"
+source_modules = ["nightshift_recorder"]
+forbidden_modules = [
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+]
