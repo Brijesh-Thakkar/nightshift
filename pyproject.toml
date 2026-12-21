@@ -87,11 +87,14 @@ files = [
   "apps/executor/src",
   "lab/faults/src",
   "lab/recorder/src",
+  "scripts",
   "tests",
 ]
+mypy_path = ["scripts"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers"]
 
 [tool.importlinter]
