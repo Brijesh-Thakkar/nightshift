@@ -3,10 +3,36 @@
 from collections.abc import Iterator
 
 import pytest
+from api_database import create_api_database, migrate
 from local_postgres import LocalPostgres, local_postgres
+from pydantic import SecretStr
+
+from nightshift_api.settings import Environment, Settings
 
 
 @pytest.fixture(scope="session")
 def postgres() -> Iterator[LocalPostgres]:
     with local_postgres() as server:
         yield server
+
+
+@pytest.fixture(scope="session")
+def database(postgres: LocalPostgres) -> str:
+    """Return the name of a migrated database. Tests must not change its schema."""
+    name = "nightshift"
+    create_api_database(postgres, name)
+    migrate(postgres, name, "upgrade", "head")
+    return name
+
+
+@pytest.fixture
+def api_settings(postgres: LocalPostgres, database: str) -> Settings:
+    url = postgres.url("nightshift_api", database)
+    return Settings(environment=Environment.TEST, database_url=SecretStr(url))
+
+
+@pytest.fixture
+def offline_settings() -> Settings:
+    """Settings for a database that can't be reached."""
+    url = "postgresql://offline-user:do-not-print-me@/offline-db?host=/offline-host"
+    return Settings(environment=Environment.TEST, database_url=SecretStr(url))
