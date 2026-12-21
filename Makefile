@@ -20,3 +20,7 @@ setup: require-uv
 .PHONY: fmt
 fmt: require-uv
 	$(RUN) ruff format .
+
+.PHONY: lint
+lint: require-uv
+	$(RUN) ruff check .
