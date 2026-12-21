@@ -1,0 +1,83 @@
+"""Settings are refused at startup when unsafe, and never reveal a secret."""
+
+import pytest
+from pydantic import SecretStr, ValidationError
+
+from nightshift_api.settings import Environment, Settings, SettingsError, load_settings
+
+SECRET = "do-not-print-me"  # noqa: S105  (a marker the tests search for)
+BASE = f"postgresql://nightshift_api:{SECRET}@db.example.invalid/app"
+VERIFIED = f"{BASE}?sslmode=verify-full&sslrootcert=system"
+
+
+@pytest.fixture
+def environment(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+    monkeypatch.setenv("NIGHTSHIFT_API_ENVIRONMENT", "production")
+    monkeypatch.setenv("NIGHTSHIFT_API_DATABASE_URL", VERIFIED)
+    return monkeypatch
+
+
+def test_accepts_verified_tls(environment: pytest.MonkeyPatch) -> None:
+    settings = load_settings()
+    assert settings.environment is Environment.PRODUCTION
+    assert settings.database_url.get_secret_value() == VERIFIED
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        BASE,
+        f"{BASE}?sslmode=require&sslrootcert=system",
+        f"{BASE}?sslmode=verify-full",
+        f"{BASE}?sslmode=verify-full&sslrootcert=/tmp/ca.crt",
+        f"{BASE}?sslmode=verify-full&sslmode=disable&sslrootcert=system",
+        f"mysql://user:{SECRET}@db.example.invalid/app",
+        f"postgresql://user:{SECRET}@db.example.invalid:port/app",
+        SECRET,
+        "",
+    ],
+)
+def test_refuses_an_unsafe_url_in_production(
+    environment: pytest.MonkeyPatch, url: str
+) -> None:
+    environment.setenv("NIGHTSHIFT_API_DATABASE_URL", url)
+    with pytest.raises(SettingsError) as caught:
+        load_settings()
+    assert "database_url" in str(caught.value)
+    assert SECRET not in str(caught.value)
+    # A chained error would still show the value in a traceback.
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+
+
+def test_local_and_test_may_skip_tls(environment: pytest.MonkeyPatch) -> None:
+    environment.setenv("NIGHTSHIFT_API_DATABASE_URL", BASE)
+    for name in ("local", "test"):
+        environment.setenv("NIGHTSHIFT_API_ENVIRONMENT", name)
+        assert load_settings().environment == name
+
+
+@pytest.mark.parametrize("name", ["ENVIRONMENT", "DATABASE_URL"])
+def test_required_settings_have_no_default(
+    environment: pytest.MonkeyPatch, name: str
+) -> None:
+    environment.delenv(f"NIGHTSHIFT_API_{name}")
+    with pytest.raises(SettingsError, match=name.lower()):
+        load_settings()
+
+
+def test_unknown_settings_are_refused(environment: pytest.MonkeyPatch) -> None:
+    environment.setenv("NIGHTSHIFT_API_DATABSE_URL", SECRET)
+    with pytest.raises(SettingsError, match="NIGHTSHIFT_API_DATABSE_URL") as caught:
+        load_settings()
+    assert SECRET not in str(caught.value)
+
+
+def test_no_secret_in_repr_or_validation_errors() -> None:
+    settings = Settings(
+        environment=Environment.PRODUCTION, database_url=SecretStr(VERIFIED)
+    )
+    assert SECRET not in f"{settings!r} {settings!s} {settings.model_dump_json()}"
+    with pytest.raises(ValidationError) as caught:
+        Settings(environment=Environment.PRODUCTION, database_url=SecretStr(BASE))
+    assert SECRET not in f"{caught.value} {caught.value!r}"
