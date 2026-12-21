@@ -1,0 +1,15 @@
+#!/bin/sh
+# Refuse a commit whose staged changes contain a secret (SEC-10).
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+gitleaks="$root/.tools/bin/gitleaks"
+
+if [ ! -x "$gitleaks" ]; then
+  echo "pre-commit: gitleaks is missing at .tools/bin/gitleaks, so the commit is refused." >&2
+  echo "pre-commit: run 'make bootstrap', then commit again." >&2
+  exit 1
+fi
+
+cd "$root"
+exec "$gitleaks" git --pre-commit --staged --redact
