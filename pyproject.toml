@@ -21,6 +21,7 @@ dev = [
   "mypy>=2.4.1",
   "pytest>=9.2.0",
   "ruff>=0.17.7",
+  "zizmor>=1.33.1",
 ]
 
 [tool.uv]
