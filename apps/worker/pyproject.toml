@@ -1,0 +1,19 @@
+[project]
+name = "nightshift-worker"
+version = "0.0.0"
+description = "Entry point that runs or resumes one investigation."
+requires-python = "==3.15.*"
+dependencies = [
+  "nightshift-core",
+  "nightshift-telemetry",
+  "nightshift-agent",
+]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+nightshift-core = { workspace = true }
+nightshift-telemetry = { workspace = true }
+nightshift-agent = { workspace = true }
