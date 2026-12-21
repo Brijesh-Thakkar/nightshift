@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -66,8 +67,12 @@ def is_ignored(relative_path: str) -> bool:
 
     --no-index makes git judge the rules alone, even for tracked files.
     """
-    result = subprocess.run(
-        ["git", "check-ignore", "--quiet", "--no-index", relative_path],
+    git = shutil.which("git")
+    if git is None:
+        raise AssertionError("git is not installed")
+    # S603: the command is fixed and every path comes from this file.
+    result = subprocess.run(  # noqa: S603
+        [git, "check-ignore", "--quiet", "--no-index", relative_path],
         cwd=ROOT,
         capture_output=True,
         text=True,
