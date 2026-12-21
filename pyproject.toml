@@ -17,8 +17,10 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+  "httpx>=0.29.0",
   "import-linter>=2.17",
   "mypy>=2.4.1",
+  "pixeltable-pgserver>=0.7.2",
   "pytest>=9.2.0",
   "ruff>=0.17.7",
   "zizmor>=1.33.1",
