@@ -145,6 +145,22 @@ def test_request_log_has_only_safe_fields(
     assert SECRET not in log.getvalue()
 
 
+def test_messages_from_libraries_cannot_leak(log: io.StringIO) -> None:
+    logger = logging.getLogger("nightshift_api.library")
+    error = RuntimeError(SECRET)
+    logger.warning("connecting to %s", SECRET)
+    logger.error(error)
+    logger.error(f"Traceback (most recent call last):\n  RuntimeError: {SECRET}")
+    logger.error("failed", exc_info=error)
+    assert [record["event"] for record in lines(log)] == [
+        "connecting to %s",
+        "RuntimeError",
+        "Traceback (most recent call last):",
+        "failed",
+    ]
+    assert SECRET not in log.getvalue()
+
+
 def test_unmatched_paths_are_not_logged(
     offline_settings: Settings, log: io.StringIO
 ) -> None:
