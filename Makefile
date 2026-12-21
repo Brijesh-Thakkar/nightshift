@@ -1,0 +1,18 @@
+UV := .tools/bin/uv
+RUN := $(UV) run --locked
+
+export UV_PYTHON_INSTALL_DIR := $(CURDIR)/.tools/python
+export UV_CACHE_DIR := $(CURDIR)/.cache/uv
+export UV_PYTHON_PREFERENCE := only-managed
+export UV_PYTHON_DOWNLOADS := never
+
+.PHONY: require-uv
+require-uv:
+	@test -x $(UV) || { \
+		echo "uv is missing. Put uv 0.14.0 at $(UV), then try again. Nothing was downloaded." >&2; \
+		exit 1; \
+	}
+
+.PHONY: setup
+setup: require-uv
+	$(UV) sync --locked
