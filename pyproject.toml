@@ -86,3 +86,7 @@ files = [
   "lab/recorder/src",
   "tests",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers"]
