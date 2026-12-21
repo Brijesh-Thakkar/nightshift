@@ -59,3 +59,12 @@ Only commands that work today are listed. Add a command when it starts working.
 - Cite the paper in the docstring of a module that implements its finding.
 - Never weaken a security control to make a test pass.
 - Never invent results.
+
+## Commit rules
+
+- Commit after every smallest complete change: one file, or one section of a longer file. Never batch unrelated changes.
+- Stage explicit paths only. Never use `git add .` or `git add -A`.
+- Run `git diff --cached` before each commit.
+- Use Conventional Commits, imperative, under 72 characters.
+- No AI co-author trailers. Never amend, squash, rebase or force anything.
+- If git has no `user.name` or `user.email`, stop and ask the user. Don't set them.
