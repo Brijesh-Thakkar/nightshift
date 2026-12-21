@@ -24,3 +24,7 @@ fmt: require-uv
 .PHONY: lint
 lint: require-uv
 	$(RUN) ruff check .
+
+.PHONY: types
+types: require-uv
+	$(RUN) mypy
