@@ -101,6 +101,7 @@ scan: secrets workflows vulns
 .PHONY: openapi
 openapi: require-uv
 	$(RUN) python scripts/export_openapi.py
+	$(NPM) run generate --workspace apps/web
 
 .PHONY: dev-api
 dev-api: require-uv
