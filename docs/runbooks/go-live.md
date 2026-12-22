@@ -39,6 +39,20 @@ curl -s https://api.github.com/repos/OWNER/REPO | grep -m1 '"id"'
 
 You should see: the two make commands finish without an error, then the project number, then the repository ID. The installed tools take about 1.3 GB.
 
+### If Cloud Shell restarts
+
+Cloud Shell stops after an hour without use. Your files stay, but the project may not be set any more, and shell variables are gone. Before you go on with any later step, run:
+
+```sh
+cd ~/nightshift
+gcloud config set project PROJECT_ID
+gcloud config get-value project
+```
+
+If you keep values such as `PROJECT_ID` in shell variables, set those again too.
+
+You should see: `PROJECT_ID` as the last line.
+
 ## 3. Infrastructure, without the service
 
 ```sh
