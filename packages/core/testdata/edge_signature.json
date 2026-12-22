@@ -1,0 +1,38 @@
+[
+  {
+    "name": "empty body",
+    "key": "abababababababababababababababababababababababababababababababab",
+    "timestamp": 1766361600,
+    "method": "GET",
+    "target": "/api/v1/status",
+    "body": "",
+    "signature": "052df69979be48114ff6e04f082770409bee27a0c04d6fcce26ffd89dc70dad7"
+  },
+  {
+    "name": "query string",
+    "key": "abababababababababababababababababababababababababababababababab",
+    "timestamp": 1766361600,
+    "method": "GET",
+    "target": "/api/v1/runs?after=10&b=2&a=1&empty=",
+    "body": "",
+    "signature": "8061e2a0cbcc9466c45c42090cc2c9f4ac0c6d102d220dfa76ec14f863c96e56"
+  },
+  {
+    "name": "percent-encoding",
+    "key": "abababababababababababababababababababababababababababababababab",
+    "timestamp": 1766361600,
+    "method": "GET",
+    "target": "/api/v1/runs/a%2Fb%20c%c3%a9?q=x%26y+z%3D",
+    "body": "",
+    "signature": "5d4d9d6851aed73f43c4e4a4e0af2a45d104a8e6d3aed2de4497c612d0ab2be4"
+  },
+  {
+    "name": "non-empty body",
+    "key": "abababababababababababababababababababababababababababababababab",
+    "timestamp": 1766361600,
+    "method": "POST",
+    "target": "/api/v1/runs",
+    "body": "{\"incident\":\"café\",\"note\":\"line one\\nline two\"}",
+    "signature": "962ec68b57652e9b5bcca74b94c4a0d131bf98fdec9ae655f3feee9c9fc29784"
+  }
+]
