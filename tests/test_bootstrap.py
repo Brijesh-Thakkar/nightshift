@@ -10,7 +10,7 @@ BOOTSTRAP = ROOT / "scripts" / "bootstrap.sh"
 SCAN_IMAGE = ROOT / "scripts" / "scan_image.sh"
 PRE_COMMIT = ROOT / ".githooks" / "pre-commit"
 
-DOWNLOADED_TOOLS = {"UV", "GITLEAKS", "ACTIONLINT", "OSV_SCANNER"}
+DOWNLOADED_TOOLS = {"UV", "GITLEAKS", "ACTIONLINT", "OSV_SCANNER", "TOFU"}
 
 SHELL = r"(?:sudo\s+)?(?:/\S+/)?(?:env\s+)?(?:ba|da|z|k)?sh\b"
 DOWNLOAD_INTO_SHELL = re.compile(
