@@ -285,6 +285,8 @@ test.each([
   { API_ORIGIN: "https://api.example.test/path" },
   { API_ORIGIN: "https://user:pass@api.example.test" },
   { API_ORIGIN: "not a url" },
+  // The value in wrangler.jsonc until somebody sets the real one.
+  { API_ORIGIN: "set-this-to-the-address-of-the-api" },
   { EDGE_HMAC_KEY: "" },
   { EDGE_HMAC_KEY: "short" },
 ])("never calls the API with unsafe settings: %o", async (change) => {
