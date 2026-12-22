@@ -14,9 +14,10 @@
     "run_worker_first": ["/api/*"],
     "not_found_handling": "single-page-application",
   },
-  // The address of the production API. Until it is set, every API call fails with
-  // "bad_settings" in the log. `make dev` replaces it, and so does .dev.vars.
-  "vars": { "API_ORIGIN": "set-this-to-the-address-of-the-api" },
+  // The production API. Google makes this address from the service's name, the project
+  // number and the region. With a missing or malformed address, every API call fails
+  // with "bad_settings" in the log. `make dev` and the tests replace it.
+  "vars": { "API_ORIGIN": "https://api-773033528822.us-east1.run.app" },
   // Never write the value here. Local values go in .dev.vars, which git ignores.
   "secrets": { "required": ["EDGE_HMAC_KEY"] },
 }
