@@ -154,9 +154,9 @@ If `gcloud run deploy` is refused for a missing permission, stop. Don't give the
 
 ## 9. Cloudflare
 
-Create the Worker before connecting it to GitHub, so that its secret is there for the first build.
+The Worker already exists and is called `nightshift`. Don't rename it: `name` in `apps/edge/wrangler.jsonc` must be the same. Add its secret before you connect it to GitHub, so that the secret is there for the first build.
 
-1. In **Workers & Pages**, create a Worker from the "Hello World" template. Name it exactly `nightshift-edge`.
+1. In **Workers & Pages**, open the Worker `nightshift`.
 2. In Google's **Secret Manager**, open `edge-hmac-key`, version 1, and copy the value.
 3. In the Worker's **Settings → Variables and Secrets**, add `EDGE_HMAC_KEY` with the type **Secret**, and paste it. Then copy something else, to clear the clipboard.
 4. In **Settings → Builds**, connect the GitHub repository:
