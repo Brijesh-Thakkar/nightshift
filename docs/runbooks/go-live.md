@@ -20,7 +20,7 @@ Replace these placeholders:
 ## 1. Google Cloud project
 
 1. In the Google Cloud console, create a project and link a billing account.
-2. In **Billing → Budgets & alerts**, add a $1 budget alert for the project, and a $5 spend cap on Cloud Run. PRD section 13.3 explains both.
+2. In **Billing → Budgets & alerts**, add a $1 budget alert for the project. It only sends emails. The spend cap comes at the end of step 3.
 3. Open **Cloud Shell**.
 
 You should see: the project name at the top of the console, and a terminal.
