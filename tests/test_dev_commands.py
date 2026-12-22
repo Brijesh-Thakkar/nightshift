@@ -2,7 +2,9 @@
 
 import fcntl
 import http.client
+import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -25,7 +27,7 @@ from local_postgres import (
 )
 
 MARKER = "NIGHTSHIFT_TEST_RUN"
-API_PORT = 8000
+API_PORT, SITE_PORT = 8000, 8787
 
 
 def wait_for(condition: Callable[[], bool], what: str, seconds: float = 60) -> None:
@@ -116,29 +118,92 @@ def stop_and_check(
 
 
 SIGNALS = [signal.SIGINT, signal.SIGTERM, signal.SIGHUP]
+# Each command, with an address that answers once everything runs.
+COMMANDS = {"dev-api": (API_PORT, "/healthz"), "dev": (SITE_PORT, "/api/v1/status")}
 
 
+@pytest.mark.parametrize("target", COMMANDS)
 @pytest.mark.parametrize("number", SIGNALS, ids=lambda number: number.name)
-def test_dev_api_stops_cleanly(number: signal.Signals, tmp_path: Path) -> None:
+def test_stops_cleanly(target: str, number: signal.Signals, tmp_path: Path) -> None:
     before, log = folders(), tmp_path / "log"
-    with running("dev-api", log) as (command, marker):
+    with running(target, log) as (command, marker):
         wait_for(
-            lambda: command.poll() is not None or answers(API_PORT, "/healthz"),
-            "the API",
+            lambda: command.poll() is not None or answers(*COMMANDS[target]), target
         )
         assert command.poll() is None, log.read_text()
         assert folders() - before
         stop_and_check(command, marker, before, number, log)
 
 
+@pytest.mark.parametrize("target", COMMANDS)
 @pytest.mark.parametrize("number", SIGNALS, ids=lambda number: number.name)
-def test_dev_api_stops_cleanly_while_starting(
-    number: signal.Signals, tmp_path: Path
+def test_stops_cleanly_while_starting(
+    target: str, number: signal.Signals, tmp_path: Path
 ) -> None:
     before, log = folders(), tmp_path / "log"
-    with running("dev-api", log) as (command, marker):
-        wait_for(lambda: bool(folders() - before), "the database folder")
+    with running(target, log) as (command, marker):
+        wait_for(
+            lambda: command.poll() is not None or bool(folders() - before),
+            "the database folder",
+        )
+        assert command.poll() is None, log.read_text()
         stop_and_check(command, marker, before, number, log)
+
+
+def request(port: int, path: str) -> tuple[int, dict[str, str], str]:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    try:
+        connection.request("GET", path)
+        response = connection.getresponse()
+        headers = {name.lower(): value for name, value in response.getheaders()}
+        return response.status, headers, response.read().decode()
+    finally:
+        connection.close()
+
+
+def listeners() -> set[str]:
+    """Return the local addresses that listen on TCP, as the kernel writes them."""
+    found = set()
+    for name in ("tcp", "tcp6"):
+        for line in Path("/proc/net", name).read_text().splitlines()[1:]:
+            fields = line.split()
+            if fields[3] == "0A":
+                found.add(fields[1])
+    return found
+
+
+def test_the_site_works_from_page_to_database(tmp_path: Path) -> None:
+    before, listening, log = folders(), listeners(), tmp_path / "log"
+    with running("dev", log) as (command, marker):
+        wait_for(
+            lambda: command.poll() is not None or answers(*COMMANDS["dev"]), "the site"
+        )
+        assert command.poll() is None, log.read_text()
+
+        status, headers, body = request(SITE_PORT, "/api/v1/status")
+        assert json.loads(body) == {
+            "service": "nightshift-api",
+            "version": "0.0.0",
+            "database": "ok",
+            "schema_revision": "0001",
+        }
+        assert (status, headers["x-content-type-options"]) == (200, "nosniff")
+        # Without the Worker's signature, the API refuses the same request.
+        assert request(API_PORT, "/api/v1/status")[0] == 401
+
+        for path in ("/", "/any/page"):
+            status, headers, body = request(SITE_PORT, path)
+            assert (status, '<div id="root">' in body) == (200, True)
+            assert "default-src 'none'" in headers["content-security-policy"]
+            assert "strict-transport-security" in headers
+        assert request(SITE_PORT, "/api/v1/runs")[0] == 404
+
+        loopback = ("0100007F:", "00000000000000000000000001000000:")
+        new = listeners() - listening
+        assert new
+        assert all(address.startswith(loopback) for address in new), new
+        stop_and_check(command, marker, before, signal.SIGINT, log)
+    assert not re.search(r"[0-9a-f]{64}", log.read_text()), "a key was printed"
 
 
 @pytest.fixture
