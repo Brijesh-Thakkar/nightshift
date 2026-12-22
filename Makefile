@@ -92,7 +92,8 @@ workflows: require-scanners require-uv
 # database was unreachable.
 .PHONY: vulns
 vulns: require-scanners
-	.tools/bin/osv-scanner scan source --lockfile uv.lock
+	.tools/bin/osv-scanner scan source --lockfile uv.lock --lockfile package-lock.json
+	$(NPM) audit --audit-level=high
 
 .PHONY: scan
 scan: secrets workflows vulns
