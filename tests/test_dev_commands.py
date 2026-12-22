@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import dev
 import pytest
 from local_postgres import (
     CACHE,
@@ -205,6 +206,20 @@ def test_the_site_works_from_page_to_database(tmp_path: Path) -> None:
         assert all(address.startswith(loopback) for address in new), new
         stop_and_check(command, marker, before, signal.SIGINT, log)
     assert not re.search(r"[0-9a-f]{64}", log.read_text()), "a key was printed"
+
+
+def test_the_local_worker_never_gets_the_production_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checked without starting it, so a mistake here can't call the real API."""
+    started: list[list[str]] = []
+    monkeypatch.setattr(
+        subprocess, "Popen", lambda command, **_: started.append(command)
+    )
+    dev.start_worker(Path("node"), "not a key")
+    [command] = started
+    values = [command[i + 1] for i, word in enumerate(command) if word == "--var"]
+    assert values == [f"API_ORIGIN:http://127.0.0.1:{API_PORT}"]
 
 
 @pytest.fixture

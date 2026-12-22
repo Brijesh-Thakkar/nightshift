@@ -281,18 +281,25 @@ test("gives up on an answer that stops halfway", async () => {
 });
 
 test.each([
+  { API_ORIGIN: undefined },
+  { API_ORIGIN: "" },
   { API_ORIGIN: "http://api.example.test" },
   { API_ORIGIN: "https://api.example.test/path" },
   { API_ORIGIN: "https://user:pass@api.example.test" },
   { API_ORIGIN: "not a url" },
-  // The value in wrangler.jsonc until somebody sets the real one.
-  { API_ORIGIN: "set-this-to-the-address-of-the-api" },
+  { API_ORIGIN: "https://api.example.test/" },
   { EDGE_HMAC_KEY: "" },
   { EDGE_HMAC_KEY: "short" },
 ])("never calls the API with unsafe settings: %o", async (change) => {
-  const response = await handleApi(new Request(STATUS), { ...env, ...change });
+  // The types say that every setting exists. A wrong deploy can still miss one.
+  const settings = { ...env, ...change } as Env;
+  const response = await handleApi(new Request(STATUS), settings);
   await expectFailure(response, "bad_settings");
   expect(upstream).not.toHaveBeenCalled();
+});
+
+test("runs these tests without the address of the production API", () => {
+  expect(env.API_ORIGIN).toBe("https://api.example.test");
 });
 
 test("allows plain HTTP only to this machine", async () => {
