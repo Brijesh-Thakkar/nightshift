@@ -139,3 +139,17 @@ dev: require-uv build
 .PHONY: deploy
 deploy: require-uv
 	$(UV) run --no-project python scripts/deploy.py
+
+# These change production. A person runs them in Cloud Shell, and each one asks first.
+# docs/runbooks/go-live.md has the steps.
+.PHONY: prod-db
+prod-db: require-uv
+	@$(RUN) python scripts/prod_db.py setup
+
+.PHONY: prod-migrate
+prod-migrate: require-uv
+	@$(RUN) python scripts/prod_db.py migrate
+
+.PHONY: prod-edge-key
+prod-edge-key: require-uv
+	@$(RUN) python scripts/prod_db.py edge-key
