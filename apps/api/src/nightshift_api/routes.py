@@ -47,6 +47,12 @@ DatabaseDependency = Annotated[Database, Depends(get_database)]
 router = APIRouter()
 
 
+# Cloud Run keeps some paths that end in "z" for itself, so requests from outside use
+# /health. https://docs.cloud.google.com/run/docs/known-issues
+@router.get(
+    "/health",
+    dependencies=[access(Policy.PLATFORM), Depends(no_query_parameters)],
+)
 @router.get(
     "/healthz",
     dependencies=[access(Policy.PLATFORM), Depends(no_query_parameters)],

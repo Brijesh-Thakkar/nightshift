@@ -18,9 +18,9 @@ from nightshift_api.errors import ErrorCode, error_response
 
 logger = logging.getLogger("nightshift_api")
 
-# The platform calls this without a signature. /readyz is not here, because it
-# wakes the database.
-UNSIGNED_PATH = b"/healthz"
+# The platform and the deploy call these without a signature. /readyz is not here,
+# because it wakes the database.
+UNSIGNED_PATHS = frozenset({b"/healthz", b"/health"})
 
 
 class EdgeAuthMiddleware:
@@ -36,7 +36,7 @@ class EdgeAuthMiddleware:
             return
         if scope["type"] != "http":
             raise RuntimeError(f"unsupported connection type: {scope['type']}")
-        if scope["raw_path"] == UNSIGNED_PATH:
+        if scope["raw_path"] in UNSIGNED_PATHS:
             await self.app(scope, receive, send)
             return
         try:
