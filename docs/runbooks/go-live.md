@@ -132,7 +132,7 @@ You should see: the same address in the file as in the second command, then `HTT
 ## 8. GitHub, and the first deploy
 
 1. In **Settings → Environments**, create `production`. Add yourself as a **required reviewer**, turn off **Allow administrators to bypass**, and under **Deployment branches and tags** allow only the branch `main`. Leave **Prevent self-review** off if you are the only reviewer.
-2. In the rules for `main`, add `image` to the required checks.
+2. Nothing to do in the rules for `main`: `image` is already a required check.
 3. In **Settings → Secrets and variables → Actions → Variables**, add these **repository** variables. Variables of the environment don't work here, because `DEPLOY_ENABLED` is read before the approval.
 
 | Variable | Value |
