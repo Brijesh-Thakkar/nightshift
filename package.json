@@ -5,6 +5,7 @@
   "description": "Workspace root for the TypeScript parts of NightShift.",
   "license": "MIT",
   "type": "module",
+  "packageManager": "npm@11.17.0",
   "engines": {
     "node": "24.19.0"
   },
@@ -13,6 +14,7 @@
     "apps/edge"
   ],
   "scripts": {
+    "build:cloudflare": "vite build apps/web",
     "lint": "eslint --max-warnings 0 apps/web apps/edge eslint.config.js",
     "format": "prettier --write apps/web apps/edge package.json tsconfig.base.json eslint.config.js",
     "format:check": "prettier --check apps/web apps/edge package.json tsconfig.base.json eslint.config.js",
