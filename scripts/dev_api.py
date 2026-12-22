@@ -3,6 +3,8 @@
 import secrets
 import signal
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from types import FrameType
 from typing import NoReturn
 
@@ -57,21 +59,27 @@ def serve(app: FastAPI) -> None:
         raise RuntimeError(f"the API could not start on {HOST}:{PORT}")
 
 
+@contextmanager
+def local_api(key: str) -> Iterator[FastAPI]:
+    """Build the API on a new database, which is deleted at the end."""
+    with local_postgres() as server:
+        create_api_database(server, DATABASE)
+        migrate(server, DATABASE, "upgrade", "head")
+        settings = Settings(
+            environment=Environment.LOCAL,
+            database_url=SecretStr(server.url("nightshift_api", DATABASE)),
+            edge_hmac_key=SecretStr(key),
+        )
+        yield create_app(settings)
+
+
 def main() -> None:
     stop_on_signals()
     configure_logging()
     report_leftovers()
-    with local_postgres() as server:
-        create_api_database(server, DATABASE)
-        migrate(server, DATABASE, "upgrade", "head")
-        url = SecretStr(server.url("nightshift_api", DATABASE))
-        settings = Settings(
-            environment=Environment.LOCAL,
-            database_url=url,
-            edge_hmac_key=SecretStr(secrets.token_hex(32)),
-        )
-        app = create_app(settings)
-        print(f"Serving on http://{HOST}:{PORT}. Press Ctrl+C to stop.", flush=True)
+    # Nobody knows this key, so only /healthz answers. `make dev` runs the whole site.
+    with local_api(secrets.token_hex(32)) as app:
+        print(f"API on http://{HOST}:{PORT}. Press Ctrl+C to stop.", flush=True)
         serve(app)
 
 
