@@ -87,9 +87,16 @@ def test_status_reads_the_real_revision(api_settings: Settings) -> None:
     assert response.json() == {
         "service": "nightshift-api",
         "version": "0.0.0",
+        "commit": "dev",
         "database": "ok",
         "schema_revision": HEAD_REVISION,
     }
+
+
+def test_status_shows_the_commit(offline_settings: Settings) -> None:
+    settings = offline_settings.model_copy(update={"git_commit": "abcdef0"})
+    response = get(create_app(settings), "/api/v1/status")
+    assert response.json()["commit"] == "abcdef0"
 
 
 def test_status_hides_why_the_database_is_down(
