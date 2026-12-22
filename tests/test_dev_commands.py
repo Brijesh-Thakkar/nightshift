@@ -14,7 +14,15 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from local_postgres import CACHE, ROOT, SOCKET_NAME, local_postgres, remove_leftovers
+from local_postgres import (
+    CACHE,
+    ROOT,
+    SOCKET_NAME,
+    is_used,
+    local_postgres,
+    locked,
+    remove_leftovers,
+)
 
 MARKER = "NIGHTSHIFT_TEST_RUN"
 API_PORT = 8000
@@ -41,6 +49,12 @@ def answers(port: int, path: str) -> bool:
 
 def folders() -> set[Path]:
     return set(CACHE.iterdir()) if CACHE.is_dir() else set()
+
+
+def leaked(before: set[Path]) -> list[Path]:
+    """Find new folders that nobody holds. Another test run may hold its own."""
+    with locked(CACHE):
+        return [folder for folder in folders() - before if not is_used(folder)]
 
 
 def processes(marker: str) -> list[str]:
@@ -98,7 +112,7 @@ def stop_and_check(
         wait_for(lambda: not processes(marker), "every process to end", 20)
     except subprocess.TimeoutExpired, pytest.fail.Exception:
         pytest.fail(f"still running: {processes(marker)}\n{log.read_text()}")
-    assert folders() - before == set(), log.read_text()
+    assert leaked(before) == [], log.read_text()
 
 
 SIGNALS = [signal.SIGINT, signal.SIGTERM, signal.SIGHUP]
@@ -113,7 +127,7 @@ def test_dev_api_stops_cleanly(number: signal.Signals, tmp_path: Path) -> None:
             "the API",
         )
         assert command.poll() is None, log.read_text()
-        assert len(folders() - before) == 1
+        assert folders() - before
         stop_and_check(command, marker, before, number, log)
 
 
