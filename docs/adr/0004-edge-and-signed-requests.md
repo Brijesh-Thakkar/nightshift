@@ -12,7 +12,7 @@ This record covers a site that runs locally. Nothing is deployed, and all of the
 
 - **One origin:** a Cloudflare Worker serves the built page and forwards API calls. The browser talks to one site only, so there are no CORS rules.
 - **Short allowlist:** the Worker forwards only `GET /api/v1/status`, exactly as written. Every other API path gets a 404 without reaching the API.
-- **Nothing is copied:** the Worker sends the API its own request ID and signature, and none of the visitor's headers. It builds a new response instead of passing the API's headers on.
+- **Nothing is copied:** the Worker adds only the two signature headers to its request, and none of the visitor's headers. It builds a new response instead of passing the API's headers on.
 - **Signature:** HMAC-SHA256 over the time, method, raw target and body hash. The format is in [edge-signature.md](../edge-signature.md). Python and TypeScript are tested against the same examples.
 - **Checked before anything else:** the API verifies the signature before routing, so an unsigned request can't learn which paths exist. Only `/healthz` is exempt.
 - **Two keys on the API:** the current one and an optional previous one, so the key can be changed without downtime.
