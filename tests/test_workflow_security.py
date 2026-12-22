@@ -156,7 +156,7 @@ jobs:
 class WorkflowTest(unittest.TestCase):
     def test_workflows_exist(self) -> None:
         names = {path.name for path in WORKFLOWS.glob("*")}
-        self.assertLessEqual({"ci.yml", "security.yml"}, names)
+        self.assertEqual({"ci.yml", "deploy.yml", "security.yml"}, names)
 
     def test_ci_keeps_the_required_jobs(self) -> None:
         text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
@@ -181,6 +181,58 @@ class WorkflowTest(unittest.TestCase):
             for name, check in CHECKS.items():
                 with self.subTest(workflow=path.name, check=name):
                     self.assertEqual(check(text), [])
+
+
+class DeployWorkflowTest(unittest.TestCase):
+    """Only the deploy job can sign in to Google Cloud (SEC-08, SEC-26)."""
+
+    def setUp(self) -> None:
+        path = WORKFLOWS / "deploy.yml"
+        self.assertTrue(path.is_file(), "deploy.yml is missing")
+        self.text = path.read_text(encoding="utf-8")
+        self.lines = code_lines(self.text)
+
+    def test_only_the_deploy_job_can_ask_for_an_identity_token(self) -> None:
+        for path in WORKFLOWS.glob("*.y*ml"):
+            found = sum(
+                "id-token" in line
+                for line in code_lines(path.read_text(encoding="utf-8"))
+            )
+            self.assertEqual(found, 1 if path.name == "deploy.yml" else 0, path.name)
+        job = jobs(self.text)["deploy"]
+        start = job.index("    permissions:")
+        permissions = [line.partition(" #")[0].strip() for line in job[start + 1 :]]
+        self.assertEqual(permissions[:2], ["contents: read", "id-token: write"])
+        self.assertEqual(indent_of(job[start + 3]), 4)
+
+    def test_it_runs_only_from_main_when_enabled(self) -> None:
+        triggers = self.text.partition("\non:\n")[2].partition("\n\n")[0]
+        self.assertEqual(
+            code_lines(triggers),
+            ["  push:", "    branches: [main]", "  workflow_dispatch:"],
+        )
+        self.assertEqual(set(jobs(self.text)), {"deploy"})
+        self.assertIn(
+            "    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'",
+            jobs(self.text)["deploy"],
+        )
+
+    def test_it_needs_the_protected_environment(self) -> None:
+        self.assertIn("    environment: production", jobs(self.text)["deploy"])
+
+    def test_a_running_deploy_is_never_cancelled(self) -> None:
+        self.assertIn("  group: deploy", self.lines)
+        self.assertIn("  cancel-in-progress: false", self.lines)
+
+    def test_it_uses_no_stored_secret_and_no_other_action(self) -> None:
+        self.assertNotIn("secrets.", self.text)
+        actions = {line.split("@")[0].split()[-1] for line in self.lines if "@" in line}
+        self.assertEqual(actions, {"actions/checkout"})
+
+    def test_the_sign_in_files_are_always_deleted(self) -> None:
+        last = steps(self.text)[-1]
+        self.assertIn("if: always()", [line.strip() for line in last])
+        self.assertIn('rm -rf -- "$RUNNER_TEMP/nightshift-deploy"', "".join(last))
 
 
 class CheckTest(unittest.TestCase):
