@@ -19,6 +19,7 @@ from nightshift_api.policy import (
 from nightshift_api.settings import Settings
 
 EXPECTED = {
+    ("/health", "GET", Policy.PLATFORM),
     ("/healthz", "GET", Policy.PLATFORM),
     ("/readyz", "GET", Policy.PLATFORM),
     ("/api/v1/status", "GET", Policy.PUBLIC),
