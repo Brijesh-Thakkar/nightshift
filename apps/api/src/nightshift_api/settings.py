@@ -1,6 +1,7 @@
 """Settings from NIGHTSHIFT_API_* environment variables."""
 
 import os
+import re
 from enum import StrEnum
 from typing import Self
 
@@ -33,11 +34,24 @@ class Settings(BaseSettings):
 
     environment: Environment
     database_url: SecretStr
+    # Shared with the edge Worker (SEC-05). The previous key is set only during a
+    # rotation. docs/edge-signature.md has the steps.
+    edge_hmac_key: SecretStr
+    edge_hmac_previous_key: SecretStr | None = None
 
     @field_validator("database_url")
     @classmethod
     def check_database_url(cls, value: SecretStr) -> SecretStr:
         parse_database_url(value.get_secret_value())
+        return value
+
+    @field_validator("edge_hmac_key", "edge_hmac_previous_key")
+    @classmethod
+    def check_edge_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not re.fullmatch(
+            r"[0-9a-fA-F]{64}", value.get_secret_value()
+        ):
+            raise ValueError("must be 32 bytes, written as 64 hex characters")
         return value
 
     @model_validator(mode="after")
@@ -51,6 +65,11 @@ class Settings(BaseSettings):
                 "database_url needs sslmode=verify-full and sslrootcert=system"
             )
         return self
+
+    def edge_keys(self) -> tuple[bytes, ...]:
+        """Return the accepted signing keys, the current one first."""
+        keys = (self.edge_hmac_key, self.edge_hmac_previous_key)
+        return tuple(bytes.fromhex(key.get_secret_value()) for key in keys if key)
 
 
 def load_settings() -> Settings:
