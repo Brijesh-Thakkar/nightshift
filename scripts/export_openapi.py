@@ -15,6 +15,7 @@ def render() -> str:
     settings = Settings(
         environment=Environment.TEST,
         database_url=SecretStr("postgresql://unused@/unused?host=/unused"),
+        edge_hmac_key=SecretStr("00" * 32),
     )
     return json.dumps(create_app(settings).openapi(), indent=2) + "\n"
 
