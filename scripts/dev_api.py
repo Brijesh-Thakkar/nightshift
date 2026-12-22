@@ -1,5 +1,6 @@
 """Serve the API on 127.0.0.1:8000 with a throwaway Postgres (`make dev-api`)."""
 
+import secrets
 import signal
 import sys
 from types import FrameType
@@ -64,7 +65,12 @@ def main() -> None:
         create_api_database(server, DATABASE)
         migrate(server, DATABASE, "upgrade", "head")
         url = SecretStr(server.url("nightshift_api", DATABASE))
-        app = create_app(Settings(environment=Environment.LOCAL, database_url=url))
+        settings = Settings(
+            environment=Environment.LOCAL,
+            database_url=url,
+            edge_hmac_key=SecretStr(secrets.token_hex(32)),
+        )
+        app = create_app(settings)
         print(f"Serving on http://{HOST}:{PORT}. Press Ctrl+C to stop.", flush=True)
         serve(app)
 
