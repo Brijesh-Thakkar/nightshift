@@ -94,3 +94,11 @@ openapi: require-uv
 .PHONY: dev-api
 dev-api: require-uv
 	$(RUN) python scripts/dev_api.py
+
+.PHONY: build
+build:
+	$(NPM) run build --workspace apps/web
+
+.PHONY: dev
+dev: require-uv build
+	$(RUN) python scripts/dev.py
