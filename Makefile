@@ -6,6 +6,16 @@ export UV_CACHE_DIR := $(CURDIR)/.cache/uv
 export UV_PYTHON_PREFERENCE := only-managed
 export UV_PYTHON_DOWNLOADS := never
 
+# npm, wrangler and vitest write to the home directory without these.
+export npm_config_cache := $(CURDIR)/.cache/npm
+export npm_config_userconfig := $(CURDIR)/.cache/npmrc
+export XDG_CONFIG_HOME := $(CURDIR)/.cache/xdg/config
+export XDG_DATA_HOME := $(CURDIR)/.cache/xdg/data
+export XDG_CACHE_HOME := $(CURDIR)/.cache/xdg/cache
+export WRANGLER_LOG_PATH := $(CURDIR)/.cache/wrangler-logs
+export WRANGLER_SEND_METRICS := false
+export CLOUDFLARE_CF_FETCH_ENABLED := false
+
 .PHONY: require-uv
 require-uv:
 	@test -x $(UV) || { \
