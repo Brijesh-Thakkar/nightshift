@@ -95,7 +95,6 @@ def test_versions_are_exact_and_the_lock_has_hashes() -> None:
 
 # Cloudflare builds the Worker from GitHub with only Node and npm. What follows checks
 # the settings its build reads. Whether it really builds needs an account.
-NOT_SET = "set-this-to-the-address-of-the-api"
 MANIFEST = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
 SCRIPT = "build:cloudflare"
 
@@ -140,12 +139,21 @@ def test_the_worker_serves_what_the_build_writes() -> None:
     assert served.resolve() == ROOT / "apps" / "web" / "dist"
 
 
-def test_the_production_address_is_real_or_clearly_missing() -> None:
-    """The Worker refuses the marker. See its test "never calls the API with..."."""
-    origin = worker_settings()["vars"]
-    assert isinstance(origin, dict)
-    assert origin["API_ORIGIN"] == NOT_SET or re.fullmatch(
-        r"https://[a-z0-9.-]+\.run\.app", origin["API_ORIGIN"]
+def test_the_worker_has_the_name_it_has_in_cloudflare() -> None:
+    """With another name, the build fails or makes a second Worker without the key."""
+    assert worker_settings()["name"] == "nightshift"
+
+
+def test_the_site_has_one_public_address() -> None:
+    settings = worker_settings()
+    assert settings["workers_dev"] is True
+    assert settings["preview_urls"] is False
+
+
+def test_the_worker_calls_the_production_api() -> None:
+    """Google's fixed address for the service `api`, as an origin without a path."""
+    variables = worker_settings()["vars"]
+    assert isinstance(variables, dict)
+    assert re.fullmatch(
+        r"https://api-[0-9]+\.us-east1\.run\.app", variables["API_ORIGIN"]
     )
-    test = ROOT / "apps" / "edge" / "test" / "proxy.test.ts"
-    assert f'{{ API_ORIGIN: "{NOT_SET}" }}' in test.read_text(encoding="utf-8")
