@@ -13,6 +13,15 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # Only major updates are skipped. Minor and patch updates still come.
+    ignore:
+      # The types must match the Node version we run, which is 24. Remove this rule for
+      # the change that moves .node-version to a new major version, then put it back.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint doesn't support TypeScript 7 yet. Remove this rule when it does.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /apps/api

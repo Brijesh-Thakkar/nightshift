@@ -93,3 +93,21 @@ def test_dependabot_waits_a_week(ecosystem: str) -> None:
     found = [entry for entry in entries if entry.splitlines()[0] == ecosystem]
     assert len(found) == 1
     assert re.search(r"^ {4}cooldown:\n {6}default-days: 7$", found[0], re.MULTILINE)
+
+
+def test_dependabot_skips_only_two_major_updates() -> None:
+    """Any other rule would hide updates, so a new one has to change this test."""
+    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+    code = "\n".join(lines)
+    npm = code.partition("  - package-ecosystem: npm\n")[2].partition("\n\n")[0]
+    assert npm.partition("    ignore:\n")[2].splitlines() == [
+        '      - dependency-name: "@types/node"',
+        '        update-types: ["version-update:semver-major"]',
+        "      - dependency-name: typescript",
+        '        update-types: ["version-update:semver-major"]',
+    ]
+    # These are the other ways to leave packages out, here or in another entry.
+    assert code.count("ignore") == 1
+    for word in ("allow", "exclude", "open-pull-requests-limit"):
+        assert word not in code
