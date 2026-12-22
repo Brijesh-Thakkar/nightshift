@@ -76,6 +76,10 @@ Read the plan, then type `yes`. If it fails because an API was only just enabled
 
 You should see: only additions in the plan, then four outputs. `service_url` is empty for now. Keep `sign_in_provider` for step 8.
 
+Cloud Run is enabled now, so set its spend cap before the service exists. In **Billing → Budgets & alerts**, create a budget with **Spend cap enforcement** for this project and the service Cloud Run, with a target of $5 a month. PRD section 13.3 explains its limits.
+
+You should see: the $1 alert and the $5 spend cap in the list of budgets.
+
 ## 4. Database
 
 1. In Neon, create a project with Postgres 18 in **AWS us-east-1**.
