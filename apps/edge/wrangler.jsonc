@@ -3,6 +3,8 @@
   "name": "nightshift",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-08",
+  // The site is on this address. Without the line, a default could change it.
+  "workers_dev": true,
   // Preview URLs would be extra public copies of the site.
   "preview_urls": false,
   "send_metrics": false,
