@@ -1,0 +1,33 @@
+{
+  "name": "nightshift",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Workspace root for the TypeScript parts of NightShift.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": "24.19.0"
+  },
+  "workspaces": [
+    "apps/web",
+    "apps/edge"
+  ],
+  "scripts": {
+    "lint": "eslint --max-warnings 0 apps/web apps/edge eslint.config.js",
+    "format": "prettier --write apps/web apps/edge package.json tsconfig.base.json eslint.config.js",
+    "format:check": "prettier --check apps/web apps/edge package.json tsconfig.base.json eslint.config.js",
+    "types": "tsc -p apps/web && tsc -p apps/edge"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  }
+}
