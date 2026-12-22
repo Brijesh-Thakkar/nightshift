@@ -1,0 +1,9 @@
+# Nothing goes into the build unless it is listed here.
+*
+!pyproject.toml
+!uv.lock
+!apps/api/pyproject.toml
+!apps/api/src
+!packages/core/pyproject.toml
+!packages/core/src
+**/__pycache__
