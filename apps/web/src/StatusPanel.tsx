@@ -10,29 +10,41 @@ const MESSAGES: Record<Status["state"], string> = {
 };
 
 function describe(status: Status): { term: string; value: string }[] {
-  const [api, database, revision] = values(status);
+  const [api, commit, database, revision] = values(status);
   return [
     { term: "API", value: api },
+    { term: "Commit", value: commit },
     { term: "Database", value: database },
     { term: "Schema revision", value: revision },
   ];
 }
 
-function values(status: Status): [string, string, string] {
+function values(status: Status): [string, string, string, string] {
   switch (status.state) {
     case "loading":
-      return ["Checking", "Checking", "Checking"];
+      return ["Checking", "Checking", "Checking", "Checking"];
     case "working":
       return [
         `Working, version ${status.version}`,
+        shorten(status.commit),
         "Working",
         status.schemaRevision,
       ];
     case "database_unavailable":
-      return [`Working, version ${status.version}`, "Unavailable", "Unknown"];
+      return [
+        `Working, version ${status.version}`,
+        shorten(status.commit),
+        "Unavailable",
+        "Unknown",
+      ];
     case "unreachable":
-      return ["Unreachable", "Unknown", "Unknown"];
+      return ["Unreachable", "Unknown", "Unknown", "Unknown"];
   }
+}
+
+/** The first seven characters, as git shows it. */
+function shorten(commit: string): string {
+  return commit.slice(0, 7);
 }
 
 export function StatusPanel() {
