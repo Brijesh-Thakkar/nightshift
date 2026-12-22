@@ -1,5 +1,6 @@
 UV := .tools/bin/uv
 RUN := $(UV) run --locked
+NPM := scripts/npm
 
 export UV_PYTHON_INSTALL_DIR := $(CURDIR)/.tools/python
 export UV_CACHE_DIR := $(CURDIR)/.cache/uv
@@ -30,6 +31,7 @@ bootstrap:
 .PHONY: setup
 setup: require-uv
 	$(UV) sync --locked
+	$(NPM) ci
 
 .PHONY: fmt
 fmt: require-uv
