@@ -17,6 +17,12 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- Only a member may give a database to another role. A superuser always counts as
+  -- one, but Neon's owner isn't a superuser.
+  IF NOT pg_has_role(current_user, 'nightshift_migrator', 'SET') THEN
+    GRANT nightshift_migrator TO CURRENT_USER;
+  END IF;
+
   -- PUBLIC may connect and create temporary tables by default. Only these roles may
   -- connect, and only the migrator may create anything.
   EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
