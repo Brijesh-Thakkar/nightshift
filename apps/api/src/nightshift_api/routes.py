@@ -5,11 +5,12 @@ from typing import Annotated, Final, Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from nightshift_api.db import Database, DatabaseUnavailableError
 from nightshift_api.errors import ApiError, ErrorCode, ErrorResponse
 from nightshift_api.policy import Policy, access
+from nightshift_api.settings import COMMIT_PATTERN
 
 SERVICE: Final = "nightshift-api"
 
@@ -25,6 +26,7 @@ class HealthResponse(StrictModel):
 class StatusResponse(StrictModel):
     service: Literal["nightshift-api"]
     version: str
+    commit: Annotated[str, Field(pattern=COMMIT_PATTERN)]
     database: Literal["ok", "unavailable"]
     schema_revision: str | None
 
@@ -72,7 +74,7 @@ async def readyz(database: DatabaseDependency) -> HealthResponse:
     "/api/v1/status",
     dependencies=[access(Policy.PUBLIC), Depends(no_query_parameters)],
 )
-async def status(database: DatabaseDependency) -> StatusResponse:
+async def status(request: Request, database: DatabaseDependency) -> StatusResponse:
     """Describe the service. A database failure is shown without the reason."""
     revision: str | None
     try:
@@ -82,6 +84,7 @@ async def status(database: DatabaseDependency) -> StatusResponse:
     return StatusResponse(
         service=SERVICE,
         version=version(SERVICE),
+        commit=request.app.state.git_commit,
         database="ok" if revision else "unavailable",
         schema_revision=revision,
     )

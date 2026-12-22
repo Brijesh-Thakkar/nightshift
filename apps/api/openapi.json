@@ -197,6 +197,11 @@
             "type": "string",
             "title": "Version"
           },
+          "commit": {
+            "type": "string",
+            "pattern": "^(dev|[0-9a-f]{7,40})$",
+            "title": "Commit"
+          },
           "database": {
             "type": "string",
             "enum": [
@@ -222,6 +227,7 @@
         "required": [
           "service",
           "version",
+          "commit",
           "database",
           "schema_revision"
         ],

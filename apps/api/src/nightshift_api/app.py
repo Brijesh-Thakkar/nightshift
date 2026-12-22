@@ -52,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         },
     )
     app.state.database = Database(settings.database_url)
+    app.state.git_commit = settings.git_commit
     # The last one added runs first, so a refusal still gets a request ID and a log.
     app.add_middleware(EdgeAuthMiddleware, keys=settings.edge_keys())
     app.add_middleware(RequestMiddleware)

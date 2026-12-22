@@ -98,6 +98,8 @@ export interface components {
             readonly service: "nightshift-api";
             /** Version */
             readonly version: string;
+            /** Commit */
+            readonly commit: string;
             /**
              * Database
              * @enum {string}
