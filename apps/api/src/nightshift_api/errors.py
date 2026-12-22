@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 
 class ErrorCode(StrEnum):
     INVALID_REQUEST = "invalid_request"
+    UNAUTHORIZED = "unauthorized"
     FORBIDDEN = "forbidden"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"

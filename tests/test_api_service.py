@@ -9,6 +9,7 @@ from collections.abc import Iterator
 import httpx
 import pytest
 from fastapi import FastAPI
+from signed_client import EdgeSigner
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
@@ -19,6 +20,7 @@ from nightshift_api.policy import Policy, access
 from nightshift_api.settings import Settings
 
 HEAD_REVISION = "0001"
+EDGE = EdgeSigner(bytes.fromhex("ab" * 32))
 SECRET = "do-not-print-me"  # noqa: S105  (a marker the tests search for)
 
 
@@ -27,7 +29,9 @@ def get(app: FastAPI, path: str, method: str = "GET", **headers: str) -> httpx.R
         transport = httpx.ASGITransport(app=app)
         async with (
             app.router.lifespan_context(app),
-            httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+            httpx.AsyncClient(
+                transport=transport, base_url="http://test", auth=EDGE
+            ) as client,
         ):
             return await client.request(method, path, headers=headers)
 

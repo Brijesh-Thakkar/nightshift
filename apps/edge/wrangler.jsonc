@@ -1,0 +1,19 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "nightshift-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-08",
+  // Preview URLs would be extra public copies of the site.
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "directory": "../web/dist",
+    // The Worker answers /api/*. Everything else is a file or the page itself.
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "single-page-application",
+  },
+  // For local work. Deployment sets the real address.
+  "vars": { "API_ORIGIN": "http://127.0.0.1:8000" },
+  // Never write the value here. Local values go in .dev.vars, which git ignores.
+  "secrets": { "required": ["EDGE_HMAC_KEY"] },
+}

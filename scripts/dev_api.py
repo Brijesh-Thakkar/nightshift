@@ -1,12 +1,17 @@
 """Serve the API on 127.0.0.1:8000 with a throwaway Postgres (`make dev-api`)."""
 
+import secrets
 import signal
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from types import FrameType
+from typing import NoReturn
 
 import uvicorn
 from api_database import create_api_database, migrate
-from local_postgres import local_postgres
+from fastapi import FastAPI
+from local_postgres import STOP_SIGNALS, local_postgres, remove_leftovers
 from pydantic import SecretStr
 
 from nightshift_api.app import create_app
@@ -18,42 +23,65 @@ PORT = 8000
 DATABASE = "nightshift"
 
 
-def exit_on_signal(number: int, frame: FrameType | None) -> None:
+def exit_on_signal(number: int, frame: FrameType | None) -> NoReturn:
+    """Unwind once. `make` and `uv` can each pass on the same signal."""
+    for name in STOP_SIGNALS:
+        signal.signal(name, signal.SIG_IGN)
     sys.exit(128 + number)
 
 
-def ignore_signals() -> None:
-    """A second Ctrl+C must not interrupt the cleanup."""
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+def stop_on_signals() -> None:
+    for name in STOP_SIGNALS:
+        signal.signal(name, exit_on_signal)
+
+
+def report_leftovers() -> None:
+    for folder in remove_leftovers():
+        print(f"Removed a leftover database folder: {folder}", flush=True)
+
+
+def serve(app: FastAPI) -> None:
+    config = uvicorn.Config(
+        app,
+        host=HOST,
+        port=PORT,
+        log_config=None,
+        access_log=False,
+        server_header=False,
+        proxy_headers=False,
+        timeout_graceful_shutdown=5,
+    )
+    server = uvicorn.Server(config)
+    # uvicorn handles only SIGINT and SIGTERM itself.
+    signal.signal(signal.SIGHUP, server.handle_exit)
+    server.run()
+    if not server.started:
+        raise RuntimeError(f"the API could not start on {HOST}:{PORT}")
+
+
+@contextmanager
+def local_api(key: str) -> Iterator[FastAPI]:
+    """Build the API on a new database, which is deleted at the end."""
+    with local_postgres() as server:
+        create_api_database(server, DATABASE)
+        migrate(server, DATABASE, "upgrade", "head")
+        settings = Settings(
+            environment=Environment.LOCAL,
+            database_url=SecretStr(server.url("nightshift_api", DATABASE)),
+            edge_hmac_key=SecretStr(key),
+        )
+        yield create_app(settings)
 
 
 def main() -> None:
-    # Without this, SIGTERM would end the process before the cleanup.
-    signal.signal(signal.SIGTERM, exit_on_signal)
+    stop_on_signals()
     configure_logging()
-    with local_postgres() as server:
-        try:
-            create_api_database(server, DATABASE)
-            migrate(server, DATABASE, "upgrade", "head")
-            url = SecretStr(server.url("nightshift_api", DATABASE))
-            app = create_app(Settings(environment=Environment.LOCAL, database_url=url))
-            print(f"Serving on http://{HOST}:{PORT}. Press Ctrl+C to stop.", flush=True)
-            uvicorn.run(
-                app,
-                host=HOST,
-                port=PORT,
-                log_config=None,
-                access_log=False,
-                server_header=False,
-                proxy_headers=False,
-            )
-        finally:
-            ignore_signals()
+    report_leftovers()
+    # Nobody knows this key, so only /healthz answers. `make dev` runs the whole site.
+    with local_api(secrets.token_hex(32)) as app:
+        print(f"API on http://{HOST}:{PORT}. Press Ctrl+C to stop.", flush=True)
+        serve(app)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print("Stopped. The database was deleted.")
+    main()

@@ -5,6 +5,7 @@ import asyncio
 import httpx
 import pytest
 from fastapi import APIRouter, FastAPI
+from signed_client import EdgeSigner
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -110,10 +111,12 @@ def test_only_platform_and_public_are_usable(
     app = create_app(offline_settings)
     app.add_api_route("/probe", endpoint, dependencies=[access(policy)])
 
+    signer = EdgeSigner(bytes.fromhex("ab" * 32))
+
     async def call() -> httpx.Response:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(
-            transport=transport, base_url="http://test"
+            transport=transport, base_url="http://test", auth=signer
         ) as client:
             return await client.get("/probe", headers={"Authorization": "Bearer x"})
 

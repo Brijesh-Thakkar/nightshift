@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 FIELDS = (
     "method", "route", "status", "duration_ms", "error_type", "error_at",
+    "reason",
 )  # fmt: skip
 
 

@@ -28,11 +28,19 @@ def database(postgres: LocalPostgres) -> str:
 @pytest.fixture
 def api_settings(postgres: LocalPostgres, database: str) -> Settings:
     url = postgres.url("nightshift_api", database)
-    return Settings(environment=Environment.TEST, database_url=SecretStr(url))
+    return Settings(
+        environment=Environment.TEST,
+        database_url=SecretStr(url),
+        edge_hmac_key=SecretStr("ab" * 32),
+    )
 
 
 @pytest.fixture
 def offline_settings() -> Settings:
     """Settings for a database that can't be reached."""
     url = "postgresql://offline-user:do-not-print-me@/offline-db?host=/offline-host"
-    return Settings(environment=Environment.TEST, database_url=SecretStr(url))
+    return Settings(
+        environment=Environment.TEST,
+        database_url=SecretStr(url),
+        edge_hmac_key=SecretStr("ab" * 32),
+    )

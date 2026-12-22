@@ -7,6 +7,7 @@ from importlib.metadata import version
 from fastapi import FastAPI
 
 from nightshift_api.db import Database
+from nightshift_api.edge_auth import EdgeAuthMiddleware
 from nightshift_api.errors import ErrorResponse, install_error_handlers
 from nightshift_api.middleware import RequestMiddleware
 from nightshift_api.policy import declared_routes
@@ -51,6 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         },
     )
     app.state.database = Database(settings.database_url)
+    # The last one added runs first, so a refusal still gets a request ID and a log.
+    app.add_middleware(EdgeAuthMiddleware, keys=settings.edge_keys())
     app.add_middleware(RequestMiddleware)
     install_error_handlers(app)
     app.include_router(router)

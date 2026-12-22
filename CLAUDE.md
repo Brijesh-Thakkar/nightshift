@@ -48,21 +48,25 @@ Each directory's `README.md` states what it may depend on. `packages/agent` must
 Only commands that work today are listed. Add a command when it starts working.
 
 - `make bootstrap`: install the pinned tools and Python into `.tools`. It downloads only what is missing, and needs access to GitHub.
-- `make setup`: install the locked packages into `.venv`
-- `make fmt`: format the code
-- `make lint`: run ruff
-- `make types`: run mypy in strict mode
+- `make setup`: install the locked Python packages into `.venv` and the npm packages into `node_modules`. It needs access to PyPI and the npm registry.
+- `make fmt`: format the Python and TypeScript code
+- `make lint`: run ruff and ESLint
+- `make types`: run mypy and tsc in strict mode
 - `make imports`: check the import boundaries
-- `make test`: run the tests
-- `make check`: run lint, format check, types, imports and tests, stopping at the first failure
+- `make build`: build the page into `apps/web/dist`
+- `make test`: build the page, then run the Python, web and Worker tests
+- `make check`: run lint, format check, types, imports, build and tests, stopping at the first failure
 - `make secrets`: scan the full git history for secrets
 - `make workflows`: check the GitHub workflows with actionlint and zizmor
-- `make vulns`: check `uv.lock` for known vulnerabilities. It needs `api.osv.dev`. Trust the exit code, not the printed count.
+- `make vulns`: check `uv.lock` and `package-lock.json` for known vulnerabilities. It needs `api.osv.dev` and `registry.npmjs.org`. Trust the exit code, not the printed count.
 - `make scan`: run secrets, workflows and vulns
-- `make dev-api`: serve the API on `127.0.0.1:8000` with a throwaway Postgres. Ctrl+C stops both and deletes the data.
-- `make openapi`: regenerate `apps/api/openapi.json` after changing a route or schema
+- `make dev`: run the whole site on `127.0.0.1:8787`, with the API on `127.0.0.1:8000` and a throwaway Postgres. Ctrl+C stops everything and deletes the data.
+- `make dev-api`: run only the API and Postgres. Nothing signs requests to it, so only `/healthz` answers.
+- `make openapi`: regenerate `apps/api/openapi.json` and the page's types after changing a route or schema
 
-They use only the tools in `.tools`. Only `make bootstrap` downloads those.
+They use only the tools in `.tools`, `.venv` and `node_modules`. Only `make bootstrap` and `make setup` install those.
+
+Run npm through `make`, or through `scripts/npm` with the variables the Makefile exports. Plain `npm`, `npx` and `wrangler` write to the home directory. Never run `wrangler login`, `wrangler deploy` or `wrangler secret`.
 
 `git status` in the sandbox lists placeholder files that aren't part of the repository, such as `.bashrc`, `.mcp.json` and `.claude/agents`. Never stage, delete or ignore them.
 
