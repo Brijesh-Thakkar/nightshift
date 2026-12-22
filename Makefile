@@ -134,3 +134,8 @@ build:
 .PHONY: dev
 dev: require-uv build
 	$(RUN) python scripts/dev.py
+
+# Only the deploy workflow can run this. It needs GitHub's sign-in token.
+.PHONY: deploy
+deploy: require-uv
+	$(UV) run --no-project python scripts/deploy.py

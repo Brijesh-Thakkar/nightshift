@@ -1,0 +1,40 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# One at a time. A running deploy always finishes, so that it can roll back.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read # to check out the code
+      id-token: write # to sign in to Google Cloud without a stored key
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned tools
+        run: make bootstrap
+      - name: Build, check and deploy
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_SIGN_IN_PROVIDER: ${{ vars.GCP_SIGN_IN_PROVIDER }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: make deploy
+      - name: Delete the sign-in files
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/nightshift-deploy"
