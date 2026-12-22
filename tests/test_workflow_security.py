@@ -158,6 +158,23 @@ class WorkflowTest(unittest.TestCase):
         names = {path.name for path in WORKFLOWS.glob("*")}
         self.assertLessEqual({"ci.yml", "security.yml"}, names)
 
+    def test_ci_keeps_the_required_jobs(self) -> None:
+        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        self.assertEqual(set(jobs(text)), {"check", "scan", "image"})
+        for name in ("check", "scan", "image"):
+            self.assertIn(f"    name: {name}", jobs(text)[name])
+
+    def test_ci_builds_checks_and_scans_the_image(self) -> None:
+        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        job = "\n".join(jobs(text).get("image", []))
+        places = [
+            job.find(command)
+            for command in ("docker build", "check_image.sh", "scan_image.sh")
+        ]
+        self.assertNotIn(-1, places)
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn("secrets.", job)
+
     def test_every_workflow_passes_every_check(self) -> None:
         for path in sorted(WORKFLOWS.glob("*.y*ml")):
             text = path.read_text(encoding="utf-8")
