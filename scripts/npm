@@ -1,0 +1,29 @@
+#!/bin/sh
+# Run npm with the Node from the locked wheel in .venv.
+# The wheel's own bin/npm is broken, because it can't find ../lib/cli.js.
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+wheel="$root/.venv/lib/python3.15/site-packages/nodejs_wheel"
+
+if [ ! -x "$wheel/bin/node" ]; then
+  echo "npm: Node is missing. Run 'make setup' first." >&2
+  exit 1
+fi
+
+# Without these, npm, wrangler and vitest write to the home directory.
+for name in npm_config_cache npm_config_userconfig XDG_CONFIG_HOME XDG_DATA_HOME \
+  XDG_CACHE_HOME WRANGLER_LOG_PATH; do
+  eval "value=\${$name:-}"
+  case "$value" in
+    "$root"/.cache/*) ;;
+    *)
+      echo "npm: $name must be a folder in .cache. Use the make targets." >&2
+      exit 1
+      ;;
+  esac
+done
+
+PATH="$wheel/bin:$PATH"
+export PATH
+exec "$wheel/bin/node" "$wheel/lib/node_modules/npm/bin/npm-cli.js" "$@"
