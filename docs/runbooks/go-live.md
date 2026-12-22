@@ -120,9 +120,14 @@ You should see: three additions and no change or deletion, then a `service_url`.
 
 ## 7. The API's address
 
-On your own machine, make a branch, set `API_ORIGIN` in `apps/edge/wrangler.jsonc` to `SERVICE_URL` without a slash at the end, run `make check`, and merge it through a pull request.
+This is already done. Google documents a [fixed address](https://docs.cloud.google.com/run/docs/triggering/https-request) for each service, so `API_ORIGIN` in `apps/edge/wrangler.jsonc` was set before the service existed. Only check it:
 
-You should see: `check`, `scan` and `image` pass. Nothing is deployed, because `DEPLOY_ENABLED` isn't set.
+```sh
+grep API_ORIGIN apps/edge/wrangler.jsonc
+curl -sI https://api-PROJECT_NUMBER.us-east1.run.app | head -n1
+```
+
+You should see: the same address in the file as in the second command, then `HTTP/2 200` from Google's example page. `SERVICE_URL` may look different, because a service can have two addresses. If the address in the file doesn't answer, stop and correct it through a pull request.
 
 ## 8. GitHub, and the first deploy
 
