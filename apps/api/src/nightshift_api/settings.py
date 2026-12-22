@@ -5,7 +5,13 @@ import re
 from enum import StrEnum
 from typing import Self
 
-from pydantic import SecretStr, ValidationError, field_validator, model_validator
+from pydantic import (
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from nightshift_api.database_url import (
@@ -15,6 +21,9 @@ from nightshift_api.database_url import (
 )
 
 PREFIX = "NIGHTSHIFT_API_"
+COMMIT_VARIABLE = "NIGHTSHIFT_GIT_COMMIT"
+LOCAL_COMMIT = "dev"
+COMMIT_PATTERN = r"^(dev|[0-9a-f]{7,40})$"
 
 
 class Environment(StrEnum):
@@ -29,7 +38,11 @@ class SettingsError(RuntimeError):
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix=PREFIX, extra="forbid", frozen=True, hide_input_in_errors=True
+        env_prefix=PREFIX,
+        extra="forbid",
+        frozen=True,
+        hide_input_in_errors=True,
+        populate_by_name=True,
     )
 
     environment: Environment
@@ -38,6 +51,10 @@ class Settings(BaseSettings):
     # rotation. docs/edge-signature.md has the steps.
     edge_hmac_key: SecretStr
     edge_hmac_previous_key: SecretStr | None = None
+    # Which version runs. The image build sets it, so it isn't a setting to choose.
+    git_commit: str = Field(
+        default=LOCAL_COMMIT, validation_alias=COMMIT_VARIABLE, pattern=COMMIT_PATTERN
+    )
 
     @field_validator("database_url")
     @classmethod
@@ -66,6 +83,15 @@ class Settings(BaseSettings):
             )
         return self
 
+    @model_validator(mode="after")
+    def require_commit(self) -> Self:
+        if (
+            self.environment is Environment.PRODUCTION
+            and self.git_commit == LOCAL_COMMIT
+        ):
+            raise ValueError(f"production needs a real commit in {COMMIT_VARIABLE}")
+        return self
+
     def edge_keys(self) -> tuple[bytes, ...]:
         """Return the accepted signing keys, the current one first."""
         keys = (self.edge_hmac_key, self.edge_hmac_previous_key)
@@ -78,7 +104,11 @@ def load_settings() -> Settings:
     pydantic-settings ignores unknown environment variables even with extra="forbid",
     so a misspelled name would otherwise go unnoticed.
     """
-    known = {f"{PREFIX}{name}".upper() for name in Settings.model_fields}
+    known = {
+        f"{PREFIX}{name}".upper()
+        for name, field in Settings.model_fields.items()
+        if field.validation_alias is None
+    }
     unknown = sorted(
         name
         for name in os.environ

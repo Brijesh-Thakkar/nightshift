@@ -1,6 +1,7 @@
 UV := .tools/bin/uv
 RUN := $(UV) run --locked
 NPM := scripts/npm
+TOFU := .tools/bin/tofu
 
 export UV_PYTHON_INSTALL_DIR := $(CURDIR)/.tools/python
 export UV_CACHE_DIR := $(CURDIR)/.cache/uv
@@ -16,6 +17,12 @@ export XDG_CACHE_HOME := $(CURDIR)/.cache/xdg/cache
 export WRANGLER_LOG_PATH := $(CURDIR)/.cache/wrangler-logs
 export WRANGLER_SEND_METRICS := false
 export CLOUDFLARE_CF_FETCH_ENABLED := false
+
+# The same for OpenTofu, which also leaves out any personal settings file.
+export TF_DATA_DIR := $(CURDIR)/.cache/tofu/data
+export TF_PLUGIN_CACHE_DIR := $(CURDIR)/.cache/tofu/plugins
+export TF_CLI_CONFIG_FILE := /dev/null
+export CHECKPOINT_DISABLE := 1
 
 .PHONY: require-uv
 require-uv:
@@ -67,8 +74,21 @@ fmt-check: require-uv
 	$(RUN) ruff format --check .
 	$(NPM) run format:check
 
+# These never read or write real state, and need no Google account.
+.PHONY: infra-check
+infra-check:
+	@test -x $(TOFU) || { \
+		echo "OpenTofu is missing at $(TOFU). Run 'make bootstrap' first." >&2; \
+		exit 1; \
+	}
+	@mkdir -p $(TF_PLUGIN_CACHE_DIR)
+	$(TOFU) -chdir=infra fmt -check -recursive
+	$(TOFU) -chdir=infra init -backend=false -lockfile=readonly -input=false
+	$(TOFU) -chdir=infra validate
+	$(TOFU) -chdir=infra test
+
 .PHONY: check
-check: lint fmt-check types imports test
+check: lint fmt-check types imports infra-check test
 
 .PHONY: require-scanners
 require-scanners:
@@ -114,3 +134,22 @@ build:
 .PHONY: dev
 dev: require-uv build
 	$(RUN) python scripts/dev.py
+
+# Only the deploy workflow can run this. It needs GitHub's sign-in token.
+.PHONY: deploy
+deploy: require-uv
+	$(UV) run --no-project python scripts/deploy.py
+
+# These change production. A person runs them in Cloud Shell, and each one asks first.
+# docs/runbooks/go-live.md has the steps.
+.PHONY: prod-db
+prod-db: require-uv
+	@$(RUN) python scripts/prod_db.py setup
+
+.PHONY: prod-migrate
+prod-migrate: require-uv
+	@$(RUN) python scripts/prod_db.py migrate
+
+.PHONY: prod-edge-key
+prod-edge-key: require-uv
+	@$(RUN) python scripts/prod_db.py edge-key

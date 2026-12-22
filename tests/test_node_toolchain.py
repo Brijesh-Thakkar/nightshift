@@ -91,3 +91,61 @@ def test_versions_are_exact_and_the_lock_has_hashes() -> None:
         if path.startswith("node_modules/"):
             assert package["resolved"].startswith("https://registry.npmjs.org/"), path
             assert package["integrity"].startswith("sha512-"), path
+
+
+# Cloudflare builds the Worker from GitHub with only Node and npm. What follows checks
+# the settings its build reads. Whether it really builds needs an account.
+NOT_SET = "set-this-to-the-address-of-the-api"
+MANIFEST = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+SCRIPT = "build:cloudflare"
+
+
+def worker_settings() -> dict[str, object]:
+    text = (ROOT / "apps" / "edge" / "wrangler.jsonc").read_text(encoding="utf-8")
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith("//")]
+    settings: dict[str, object] = json.loads(
+        re.sub(r",(\s*[}\]])", r"\1", "\n".join(lines))
+    )
+    return settings
+
+
+def test_cloudflare_uses_our_versions() -> None:
+    node = (ROOT / ".node-version").read_text(encoding="utf-8").strip()
+    versions = json.loads(npm("version", "--json", env=make_environment()).stdout)
+    assert node == versions["node"] == MANIFEST["engines"]["node"]
+    assert MANIFEST["packageManager"] == f"npm@{versions['npm']}"
+
+
+def test_the_build_needs_only_node(tmp_path: Path) -> None:
+    command = MANIFEST["scripts"][SCRIPT]
+    assert not re.search(r"\b(npm|npx|uv|python\d*|make|wrangler)\b", command)
+    # Leave out every local tool folder. scripts/npm adds only the one with Node.
+    environment = {**make_environment(), "PATH": "/usr/bin:/bin"}
+    result = subprocess.run(  # noqa: S603
+        [str(NPM), "run", SCRIPT, "--", f"--outDir={tmp_path / 'site'}"],
+        cwd=ROOT, env=environment, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "site" / "index.html").is_file()
+    assert os.listdir(tmp_path / "site" / "assets")
+
+
+def test_the_worker_serves_what_the_build_writes() -> None:
+    command = MANIFEST["scripts"][SCRIPT]
+    assert "vite build apps/web" in command
+    assert "--outDir" not in command
+    assets = worker_settings()["assets"]
+    assert isinstance(assets, dict)
+    served = ROOT / "apps" / "edge" / assets["directory"]
+    assert served.resolve() == ROOT / "apps" / "web" / "dist"
+
+
+def test_the_production_address_is_real_or_clearly_missing() -> None:
+    """The Worker refuses the marker. See its test "never calls the API with..."."""
+    origin = worker_settings()["vars"]
+    assert isinstance(origin, dict)
+    assert origin["API_ORIGIN"] == NOT_SET or re.fullmatch(
+        r"https://[a-z0-9.-]+\.run\.app", origin["API_ORIGIN"]
+    )
+    test = ROOT / "apps" / "edge" / "test" / "proxy.test.ts"
+    assert f'{{ API_ORIGIN: "{NOT_SET}" }}' in test.read_text(encoding="utf-8")

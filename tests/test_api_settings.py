@@ -8,6 +8,7 @@ from nightshift_api.settings import Environment, Settings, SettingsError, load_s
 SECRET = "do-not-print-me"  # noqa: S105  (a marker the tests search for)
 BASE = f"postgresql://nightshift_api:{SECRET}@db.example.invalid/app"
 KEY, PREVIOUS_KEY = "0f" * 32, "1e" * 32
+COMMIT = "0123abc" * 5 + "45678"
 VERIFIED = f"{BASE}?sslmode=verify-full&sslrootcert=system"
 
 
@@ -16,6 +17,7 @@ def environment(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     monkeypatch.setenv("NIGHTSHIFT_API_ENVIRONMENT", "production")
     monkeypatch.setenv("NIGHTSHIFT_API_DATABASE_URL", VERIFIED)
     monkeypatch.setenv("NIGHTSHIFT_API_EDGE_HMAC_KEY", KEY)
+    monkeypatch.setenv("NIGHTSHIFT_GIT_COMMIT", COMMIT)
     return monkeypatch
 
 
@@ -100,6 +102,49 @@ def test_the_previous_key_is_optional(environment: pytest.MonkeyPatch) -> None:
     assert PREVIOUS_KEY not in repr(settings)
 
 
+@pytest.mark.parametrize("commit", ["abcdef0", COMMIT])
+def test_reads_the_commit(environment: pytest.MonkeyPatch, commit: str) -> None:
+    environment.setenv("NIGHTSHIFT_GIT_COMMIT", commit)
+    assert load_settings().git_commit == commit
+
+
+@pytest.mark.parametrize(
+    "commit",
+    ["", "abcdef", "a" * 41, "ABCDEF0", "abcdefg", "abcdef0\n", "<b>abcdef0</b>"],
+)
+def test_refuses_a_commit_that_is_not_hex(
+    environment: pytest.MonkeyPatch, commit: str
+) -> None:
+    environment.setenv("NIGHTSHIFT_GIT_COMMIT", commit)
+    with pytest.raises(SettingsError, match="NIGHTSHIFT_GIT_COMMIT"):
+        load_settings()
+
+
+@pytest.mark.parametrize("name", ["local", "test"])
+def test_the_commit_is_dev_when_not_set(
+    environment: pytest.MonkeyPatch, name: str
+) -> None:
+    environment.setenv("NIGHTSHIFT_API_ENVIRONMENT", name)
+    environment.delenv("NIGHTSHIFT_GIT_COMMIT")
+    assert load_settings().git_commit == "dev"
+
+
+def test_production_needs_a_real_commit(environment: pytest.MonkeyPatch) -> None:
+    for value in ("dev", None):
+        if value is None:
+            environment.delenv("NIGHTSHIFT_GIT_COMMIT")
+        else:
+            environment.setenv("NIGHTSHIFT_GIT_COMMIT", value)
+        with pytest.raises(SettingsError, match="NIGHTSHIFT_GIT_COMMIT"):
+            load_settings()
+
+
+def test_the_commit_has_only_one_name(environment: pytest.MonkeyPatch) -> None:
+    environment.setenv("NIGHTSHIFT_API_GIT_COMMIT", COMMIT)
+    with pytest.raises(SettingsError, match="NIGHTSHIFT_API_GIT_COMMIT"):
+        load_settings()
+
+
 def test_unknown_settings_are_refused(environment: pytest.MonkeyPatch) -> None:
     environment.setenv("NIGHTSHIFT_API_DATABSE_URL", SECRET)
     with pytest.raises(SettingsError, match="NIGHTSHIFT_API_DATABSE_URL") as caught:
@@ -113,6 +158,7 @@ def test_no_secret_in_repr_or_validation_errors() -> None:
         environment=Environment.PRODUCTION,
         database_url=SecretStr(VERIFIED),
         edge_hmac_key=key,
+        git_commit=COMMIT,
     )
     assert SECRET not in f"{settings!r} {settings!s} {settings.model_dump_json()}"
     with pytest.raises(ValidationError) as caught:
@@ -120,5 +166,6 @@ def test_no_secret_in_repr_or_validation_errors() -> None:
             environment=Environment.PRODUCTION,
             database_url=SecretStr(BASE),
             edge_hmac_key=key,
+            git_commit=COMMIT,
         )
     assert SECRET not in f"{caught.value} {caught.value!r}"

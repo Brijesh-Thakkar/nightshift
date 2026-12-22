@@ -21,6 +21,10 @@ CHECK = [
     "scripts/npm run types",
     "scripts/npm run build --workspace apps/web",
     "scripts/npm run test --workspaces",
+    "tofu -chdir=infra fmt -check",
+    "tofu -chdir=infra init -backend=false",
+    "tofu -chdir=infra validate",
+    "tofu -chdir=infra test",
 ]
 SCAN = [
     "gitleaks git",
@@ -67,13 +71,22 @@ def test_worker_types_are_generated_before_they_are_checked() -> None:
     assert generate < commands.index("npm run types")
 
 
+def test_tofu_checks_never_touch_real_state() -> None:
+    commands = plan("infra-check")
+    for word in ("plan", "apply", "-backend=true", "import"):
+        assert f" {word}" not in commands
+    assert "-lockfile=readonly" in commands
+
+
 def test_openapi_also_updates_the_typescript_types() -> None:
     commands = plan("openapi")
     export = commands.index("export_openapi.py")
     assert export < commands.index("npm run generate --workspace apps/web")
 
 
-@pytest.mark.parametrize("ecosystem", ["uv", "npm", "github-actions"])
+@pytest.mark.parametrize(
+    "ecosystem", ["uv", "npm", "github-actions", "docker", "opentofu"]
+)
 def test_dependabot_waits_a_week(ecosystem: str) -> None:
     text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
     entries = text.split("  - package-ecosystem: ")[1:]

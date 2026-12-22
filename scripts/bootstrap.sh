@@ -19,6 +19,10 @@ OSV_SCANNER_VERSION="2.7.1"
 OSV_SCANNER_URL="https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
 OSV_SCANNER_SHA256="fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
 
+TOFU_VERSION="1.13.11"
+TOFU_URL="https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_amd64.tar.gz"
+TOFU_SHA256="a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44"
+
 PYTHON_VERSION="3.15.3"
 
 fail() {
@@ -97,6 +101,15 @@ else
   download "$OSV_SCANNER_URL" "$OSV_SCANNER_SHA256" "$work/osv-scanner"
   install_binary "$work/osv-scanner"
   echo "installed osv-scanner $OSV_SCANNER_VERSION"
+fi
+
+if has_version "$TOFU_VERSION" "$bin/tofu" version; then
+  echo "OpenTofu $TOFU_VERSION is already installed"
+else
+  download "$TOFU_URL" "$TOFU_SHA256" "$work/tofu.tar.gz"
+  tar -xzf "$work/tofu.tar.gz" -C "$work" --no-same-owner tofu
+  install_binary "$work/tofu"
+  echo "installed OpenTofu $TOFU_VERSION"
 fi
 
 # uv checks Python's SHA-256 itself, against the list built into the pinned uv.

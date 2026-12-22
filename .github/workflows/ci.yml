@@ -16,7 +16,7 @@ jobs:
   check:
     name: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read # to check out the code
     steps:
@@ -29,8 +29,28 @@ jobs:
         run: make bootstrap
       - name: Install the locked packages
         run: make setup
-      - name: Lint, types, imports and tests
+      - name: Lint, types, imports, infrastructure and tests
         run: make check
+
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # to check out the code
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: |
+          docker build --file apps/api/Dockerfile \
+            --build-arg "GIT_COMMIT=$GITHUB_SHA" --tag nightshift-api:ci .
+      - name: Run it as production does
+        run: scripts/check_image.sh nightshift-api:ci "$GITHUB_SHA"
+      - name: Scan it for known vulnerabilities
+        run: scripts/scan_image.sh nightshift-api:ci
 
   scan:
     name: scan

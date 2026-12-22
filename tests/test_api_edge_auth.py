@@ -173,9 +173,18 @@ def test_accepts_a_signed_request(app: FastAPI, database: CountingDatabase) -> N
     assert database.calls == 1
 
 
-def test_only_healthz_needs_no_signature(app: FastAPI) -> None:
+def test_only_the_health_routes_need_no_signature(app: FastAPI) -> None:
     assert send(app, "GET", "/healthz", []).status == 200
-    for target in ("/readyz", "/", "/healthz/", "/%68ealthz", "/healthz%2F"):
+    assert send(app, "GET", "/health", []).status == 200
+    for target in (
+        "/readyz",
+        "/",
+        "/healthz/",
+        "/health/",
+        "/healt",
+        "/%68ealthz",
+        "/healthz%2F",
+    ):
         assert send(app, "GET", target, []).status == 401, target
 
 

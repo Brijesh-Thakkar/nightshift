@@ -64,8 +64,9 @@ def assert_error(response: httpx.Response, status: int, code: str) -> None:
     assert body["request_id"] == response.headers["X-Request-ID"]
 
 
-def test_healthz_ignores_the_database(offline_settings: Settings) -> None:
-    response = get(create_app(offline_settings), "/healthz")
+@pytest.mark.parametrize("path", ["/healthz", "/health"])
+def test_health_ignores_the_database(offline_settings: Settings, path: str) -> None:
+    response = get(create_app(offline_settings), path)
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
@@ -87,9 +88,16 @@ def test_status_reads_the_real_revision(api_settings: Settings) -> None:
     assert response.json() == {
         "service": "nightshift-api",
         "version": "0.0.0",
+        "commit": "dev",
         "database": "ok",
         "schema_revision": HEAD_REVISION,
     }
+
+
+def test_status_shows_the_commit(offline_settings: Settings) -> None:
+    settings = offline_settings.model_copy(update={"git_commit": "abcdef0"})
+    response = get(create_app(settings), "/api/v1/status")
+    assert response.json()["commit"] == "abcdef0"
 
 
 def test_status_hides_why_the_database_is_down(
@@ -173,7 +181,7 @@ def test_unmatched_paths_are_not_logged(
     assert SECRET not in log.getvalue()
 
 
-@pytest.mark.parametrize("path", ["/healthz", "/readyz", "/api/v1/status"])
+@pytest.mark.parametrize("path", ["/healthz", "/health", "/readyz", "/api/v1/status"])
 def test_unknown_query_parameters_are_rejected(
     api_settings: Settings, path: str
 ) -> None:

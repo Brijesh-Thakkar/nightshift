@@ -7,9 +7,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.sh"
+SCAN_IMAGE = ROOT / "scripts" / "scan_image.sh"
 PRE_COMMIT = ROOT / ".githooks" / "pre-commit"
 
-DOWNLOADED_TOOLS = {"UV", "GITLEAKS", "ACTIONLINT", "OSV_SCANNER"}
+DOWNLOADED_TOOLS = {"UV", "GITLEAKS", "ACTIONLINT", "OSV_SCANNER", "TOFU"}
 
 SHELL = r"(?:sudo\s+)?(?:/\S+/)?(?:env\s+)?(?:ba|da|z|k)?sh\b"
 DOWNLOAD_INTO_SHELL = re.compile(
@@ -36,12 +37,19 @@ class BootstrapTest(unittest.TestCase):
         self.assertEqual(set(urls), DOWNLOADED_TOOLS)
         self.assertEqual(set(hashes), DOWNLOADED_TOOLS)
 
+    def test_the_image_scanner_has_a_sha256(self) -> None:
+        code = script_code(SCAN_IMAGE)
+        self.assertRegex(code, r'(?m)^TRIVY_SHA256="[0-9a-f]{64}"$')
+        self.assertIn("sha256sum --check", code)
+
     def test_uses_only_https(self) -> None:
-        schemes = re.findall(r"\b(\w+)://", script_code(BOOTSTRAP))
-        self.assertEqual(set(schemes), {"https"})
+        for path in (BOOTSTRAP, SCAN_IMAGE):
+            schemes = re.findall(r"\b(\w+)://", script_code(path))
+            self.assertEqual(set(schemes), {"https"})
 
     def test_never_pipes_a_download_into_a_shell(self) -> None:
-        self.assertNotRegex(script_code(BOOTSTRAP), DOWNLOAD_INTO_SHELL)
+        for path in (BOOTSTRAP, SCAN_IMAGE):
+            self.assertNotRegex(script_code(path), DOWNLOAD_INTO_SHELL)
 
     def test_shell_pipe_pattern_catches_bad_lines(self) -> None:
         for line in (

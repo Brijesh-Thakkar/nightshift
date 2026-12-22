@@ -1,6 +1,6 @@
 # Edge signature
 
-The Worker in `apps/edge` signs every request it sends to `apps/api`. The API refuses anything without a valid signature (SEC-05). `/healthz` is the only exception.
+The Worker in `apps/edge` signs every request it sends to `apps/api`. The API refuses anything without a valid signature (SEC-05). `/healthz` and `/health` are the only exceptions.
 
 Both sides are tested against the same examples in `packages/core/testdata/edge_signature.json`. Change this page and that file first, then the code.
 

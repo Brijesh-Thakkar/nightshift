@@ -184,6 +184,7 @@ def test_the_site_works_from_page_to_database(tmp_path: Path) -> None:
         assert json.loads(body) == {
             "service": "nightshift-api",
             "version": "0.0.0",
+            "commit": "dev",
             "database": "ok",
             "schema_revision": "0001",
         }
