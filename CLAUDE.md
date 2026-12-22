@@ -55,16 +55,22 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make imports`: check the import boundaries
 - `make build`: build the page into `apps/web/dist`
 - `make test`: build the page, then run the Python, web and Worker tests
-- `make check`: run lint, format check, types, imports, build and tests, stopping at the first failure
+- `make infra-check`: check the format of `infra/`, validate it and run its tests with a fake provider. The first run downloads the Google provider from `registry.opentofu.org` and `github.com`.
+- `make check`: run lint, format check, types, imports, infra-check, build and tests, stopping at the first failure
 - `make secrets`: scan the full git history for secrets
 - `make workflows`: check the GitHub workflows with actionlint and zizmor
 - `make vulns`: check `uv.lock` and `package-lock.json` for known vulnerabilities. It needs `api.osv.dev` and `registry.npmjs.org`. Trust the exit code, not the printed count.
 - `make scan`: run secrets, workflows and vulns
 - `make dev`: run the whole site on `127.0.0.1:8787`, with the API on `127.0.0.1:8000` and a throwaway Postgres. Ctrl+C stops everything and deletes the data.
-- `make dev-api`: run only the API and Postgres. Nothing signs requests to it, so only `/healthz` answers.
+- `make dev-api`: run only the API and Postgres. Nothing signs requests to it, so only `/healthz` and `/health` answer.
 - `make openapi`: regenerate `apps/api/openapi.json` and the page's types after changing a route or schema
 
-They use only the tools in `.tools`, `.venv` and `node_modules`. Only `make bootstrap` and `make setup` install those.
+These touch production. Never run them, and never run `gcloud`, or `tofu plan` or `tofu apply` against real state. The user does that by hand with `docs/runbooks/`.
+
+- `make prod-db`, `make prod-migrate` and `make prod-edge-key`: set up the database, migrate it, and store a new signing key
+- `make deploy`: only the deploy workflow runs this
+
+The other commands use only the tools in `.tools`, `.venv` and `node_modules`. Only `make bootstrap` and `make setup` install those.
 
 Run npm through `make`, or through `scripts/npm` with the variables the Makefile exports. Plain `npm`, `npx` and `wrangler` write to the home directory. Never run `wrangler login`, `wrangler deploy` or `wrangler secret`.
 
