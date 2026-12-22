@@ -36,26 +36,36 @@ setup: require-uv
 .PHONY: fmt
 fmt: require-uv
 	$(RUN) ruff format .
+	$(NPM) run format
+
+# The Workers runtime types are large and generated, so they are not committed.
+.PHONY: worker-types
+worker-types:
+	$(NPM) run generate --workspace apps/edge
 
 .PHONY: lint
-lint: require-uv
+lint: require-uv worker-types
 	$(RUN) ruff check .
+	$(NPM) run lint
 
 .PHONY: types
-types: require-uv
+types: require-uv worker-types
 	$(RUN) mypy
+	$(NPM) run types
 
 .PHONY: imports
 imports: require-uv
 	$(RUN) lint-imports
 
 .PHONY: test
-test: require-uv
+test: require-uv build
 	$(RUN) pytest
+	$(NPM) run test --workspaces
 
 .PHONY: fmt-check
 fmt-check: require-uv
 	$(RUN) ruff format --check .
+	$(NPM) run format:check
 
 .PHONY: check
 check: lint fmt-check types imports test
