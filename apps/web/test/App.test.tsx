@@ -7,6 +7,7 @@ import { App } from "../src/App";
 const WORKING = {
   service: "nightshift-api",
   version: "0.0.0",
+  commit: "0123456789abcdef0123456789abcdef01234567",
   database: "ok",
   schema_revision: "0001",
 };
@@ -40,28 +41,28 @@ const STATES = {
       request.mockImplementation(() => new Promise(() => undefined));
     },
     message: "Checking the live status.",
-    values: ["Checking", "Checking", "Checking"],
+    values: ["Checking", "Checking", "Checking", "Checking"],
   },
   working: {
     setUp: () => {
       answer(WORKING);
     },
     message: "The API and the database are working.",
-    values: ["Working, version 0.0.0", "Working", "0001"],
+    values: ["Working, version 0.0.0", "0123456", "Working", "0001"],
   },
   database_unavailable: {
     setUp: () => {
       answer(NO_DATABASE);
     },
     message: "The API is working, but its database is unavailable.",
-    values: ["Working, version 0.0.0", "Unavailable", "Unknown"],
+    values: ["Working, version 0.0.0", "0123456", "Unavailable", "Unknown"],
   },
   unreachable: {
     setUp: () => {
       request.mockRejectedValue(new TypeError("Failed to fetch"));
     },
     message: "The API can't be reached.",
-    values: ["Unreachable", "Unknown", "Unknown"],
+    values: ["Unreachable", "Unknown", "Unknown", "Unknown"],
   },
 };
 const NAMES = Object.keys(STATES) as (keyof typeof STATES)[];
@@ -88,7 +89,7 @@ test.each(NAMES)("describes the state in words: %s", async (name) => {
   const values = screen
     .getAllByRole("definition")
     .map((item) => item.textContent);
-  expect(terms).toEqual(["API", "Database", "Schema revision"]);
+  expect(terms).toEqual(["API", "Commit", "Database", "Schema revision"]);
   expect(values).toEqual(STATES[name].values);
 });
 

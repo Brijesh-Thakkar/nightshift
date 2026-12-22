@@ -5,6 +5,7 @@ import { loadStatus } from "../src/status";
 const WORKING = {
   service: "nightshift-api",
   version: "0.0.0",
+  commit: "abcdef0",
   database: "ok",
   schema_revision: "0001",
 };
@@ -42,6 +43,7 @@ test("reports a working API", async () => {
   expect(await load()).toEqual({
     state: "working",
     version: "0.0.0",
+    commit: "abcdef0",
     schemaRevision: "0001",
   });
 });
@@ -51,6 +53,7 @@ test("reports an unavailable database", async () => {
   expect(await load()).toEqual({
     state: "database_unavailable",
     version: "0.0.0",
+    commit: "abcdef0",
   });
 });
 
@@ -65,6 +68,9 @@ test.each([
     "a working database without a revision",
     { ...WORKING, schema_revision: null },
   ],
+  ["no commit", { ...WORKING, commit: undefined }],
+  ["a commit that is not hex", { ...WORKING, commit: "<b>abcdef0" }],
+  ["a very long commit", { ...WORKING, commit: "a".repeat(41) }],
   ["a list", [WORKING]],
   ["null", null],
 ])("treats %s as unreachable", async (_name, body) => {
