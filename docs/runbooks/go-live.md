@@ -27,6 +27,8 @@ You should see: the project name at the top of the console, and a terminal.
 
 ## 2. The code in Cloud Shell
 
+The GitHub repository must be public before this step. Cloud Shell clones it without signing in to GitHub.
+
 ```sh
 git clone https://github.com/OWNER/REPO.git nightshift && cd nightshift
 make bootstrap && make setup
