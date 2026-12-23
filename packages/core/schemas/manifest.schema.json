@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "BundleFile": {
+      "enum": [
+        "alert.json",
+        "metrics.parquet",
+        "logs.parquet",
+        "traces.parquet",
+        "changes.parquet",
+        "k8s.parquet",
+        "recovery.parquet"
+      ],
+      "title": "BundleFile",
+      "type": "string"
+    },
+    "ComponentId": {
+      "enum": [
+        "gateway",
+        "catalog",
+        "cart",
+        "checkout",
+        "inventory",
+        "payment",
+        "notifier",
+        "postgres",
+        "redis",
+        "payment-provider"
+      ],
+      "title": "ComponentId",
+      "type": "string"
+    },
+    "FileEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "size_bytes": {
+          "minimum": 1,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "FileEntry",
+      "type": "object"
+    },
+    "IncidentId": {
+      "pattern": "^inc_[a-z0-9]{4,32}$",
+      "type": "string"
+    },
+    "SchemaVersion": {
+      "const": "1.0",
+      "type": "string"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "UtcTime": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "description": "The recorded time before the reference fix. It never says when a fault began.",
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/UtcTime"
+        },
+        "end": {
+          "$ref": "#/$defs/UtcTime"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Window",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/SchemaVersion"
+    },
+    "incident_id": {
+      "$ref": "#/$defs/IncidentId"
+    },
+    "window": {
+      "$ref": "#/$defs/Window"
+    },
+    "services": {
+      "items": {
+        "$ref": "#/$defs/ComponentId"
+      },
+      "maxItems": 7,
+      "minItems": 1,
+      "title": "Services",
+      "type": "array"
+    },
+    "files": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FileEntry"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/BundleFile"
+      },
+      "title": "Files",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "incident_id",
+    "window",
+    "services",
+    "files"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}
