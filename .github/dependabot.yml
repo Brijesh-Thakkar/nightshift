@@ -24,7 +24,13 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
-    directory: /apps/api
+    directories:
+      - /apps/api
+      - /lab/deploy
+      - /lab/deploy/manifests/shop
+      - /lab/deploy/manifests/telemetry
+      - /lab/deploy/manifests/traffic
+      - /lab/services
     schedule:
       interval: weekly
     cooldown:
