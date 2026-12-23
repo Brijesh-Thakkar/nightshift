@@ -207,7 +207,7 @@ lab-rules: require-uv
 
 .PHONY: lab-rules-test
 lab-rules-test:
-	docker run --rm --network=none --volume "$(CURDIR)/lab/deploy:/lab:ro" \
+	docker run --rm --network=none --tmpfs=/tmp --volume "$(CURDIR)/lab/deploy:/lab:ro" \
 		--workdir /lab --entrypoint promtool $(PROMETHEUS) test rules rules_test.yaml
 
 .PHONY: lab-traffic
