@@ -19,9 +19,9 @@ The shop from [0006](0006-lab-shop.md) must run on Kubernetes with real telemetr
 
 ### Network policies, without Calico
 
-kind's own network plugin enforces policies, so Calico isn't needed. The smoke test proves it: catalog reaches Postgres, while cart to Postgres, notifier to gateway and gateway to Prometheus are blocked.
+kind's own network plugin enforces policies, so Calico isn't needed. The smoke test proves it: catalog reaches Postgres, while cart to Postgres, notifier to gateway, gateway to Prometheus and cart to the Kubernetes API are blocked.
 
-**One gap is known from the plugin's source.** Traffic from a pod to its own node never passes the policy. With one node, that is the Kubernetes API and the kubelet. Both still ask for a login, and only the Collector has a token. The smoke test reports whether a pod reaches the API server. This has to be solved before the agent runs here (SEC-23).
+An earlier version of this record said that the plugin doesn't check traffic from a pod to its own node. That was wrong. The version in kind v0.33.0 checks it, and the first CI run confirmed it for the Kubernetes API.
 
 ### Telemetry
 
@@ -57,7 +57,7 @@ k6 makes about 20 requests a second: 60% of visits browse, 25% fill a basket and
 
 ### The workflow
 
-`lab.yml` runs on pull requests that touch `lab/`, weekly and by hand. It has no secrets. The six minutes start with the job's first step. All smoke checks run, even when one fails. After a failure, the log shows pod states, events and the last lines of unhealthy pods. GitHub ignores any workflow commands in those logs, because pod logs are untrusted.
+`lab.yml` runs on pull requests that touch `lab/`, weekly and by hand. It has no secrets. The six minutes start with the job's first step. All smoke checks run, even when one fails. The alert test and the image scan also run after a failure, so one run shows every problem. After a failure, the log shows pod states, events and the last lines of unhealthy pods and of all telemetry pods. GitHub ignores any workflow commands in those logs, because pod logs are untrusted.
 
 ## Alternatives rejected
 
@@ -68,7 +68,7 @@ k6 makes about 20 requests a second: 60% of visits browse, 25% fill a basket and
 
 ## Known limits
 
-- **Nothing has run on Kubernetes yet.** The configs, load, alerts, logs and traces were tried with the real Collector, Prometheus, Loki, Jaeger and k6 on one machine. Redis was a stand-in, and Kubernetes data was made up. Open until CI has run: the images, Pod Security, network policies, the Redis and Kubernetes receivers, the Redis restart, start time, memory and image size.
+- **CI hasn't passed yet.** The first run passed 9 of 11 smoke checks: 94 s to a healthy shop, 1.9 GB of memory, 3.7 GB of images. Pod metrics and pod events were missing, because the Collector had no permission in the shop's namespace: Kustomize had moved its Role into another one. The alert test and the image scan haven't run in CI yet.
 - **A laptop with Docker should work, but this is untested.** It needs Linux x86_64.
 - **LAB-02:** memory is measured during the smoke test, not during the start.
 - **LAB-04 is partly met:** the log exists, but the agent has no way to query it yet. Somebody with cluster access can also change the shop without the tool.
