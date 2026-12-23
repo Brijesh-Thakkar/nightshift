@@ -166,7 +166,9 @@ def _database_paths(*services: ComponentId) -> tuple[tuple[ComponentId, ...], ..
 
 
 def _low_cpu(target: ComponentId, severity: float, gradual: bool) -> Cause:
-    millicores = whole(110, 60, severity)
+    # The catalog does less for each request than the gateway, so it needs less.
+    low, high = (90, 60) if target is GATEWAY else (45, 30)
+    millicores = whole(low, high, severity)
     return Cause(
         "F01", target, severity,
         levels=((SetLimits(target, cpu=f"{millicores}m"),),),
@@ -182,9 +184,10 @@ def _low_cpu(target: ComponentId, severity: float, gradual: bool) -> Cause:
 
 
 def _growing_memory(target: ComponentId, severity: float, gradual: bool) -> Cause:
-    # About 90 MB are free. The catalog gets some nine requests a second, and the others
-    # one, so each request has to leave more behind there.
-    kilobytes = whole(130, 260, severity) * (1 if target is CATALOG else 8)
+    # About 90 MB are free, and there is about one request a second. After each restart
+    # Kubernetes waits longer. A dead catalog would only give fast errors on searches,
+    # and those count for no objective.
+    kilobytes = whole(1600, 3200, severity)
     return Cause(
         "F02", target, severity,
         levels=((Release(target, "recent-requests", kilobytes * 1024 // 32),),),
@@ -294,12 +297,10 @@ def _wrong_address(target: ComponentId, severity: float, gradual: bool) -> Cause
         CHECKOUT: (INVENTORY, "SHOP_INVENTORY_URL"),
         PAYMENT: (PROVIDER, "SHOP_PROVIDER_URL"),
     }[target]
-    # Another service that answers "not found", a name that is gone, or a closed port.
-    address = (
-        "http://catalog:8080" if severity < 1 / 3
-        else f"http://{dependency}-v1:8080" if severity < 2 / 3
-        else f"http://{dependency}:8081"
-    )  # fmt: skip
+    # A name that is gone, or a closed port. A wrong service would answer "not found",
+    # which counts as a correct answer to an order.
+    gone, closed = f"http://{dependency}-v1:8080", f"http://{dependency}:8081"
+    address = gone if severity < 1 / 2 else closed
     return Cause(
         "F08", target, severity,
         levels=((SetValues(target, {setting: address}),),),
@@ -394,18 +395,19 @@ BROKEN_PATHS = {
     INVENTORY: ("pack-sizes", 2, 1),
     PAYMENT: ("price-bands", 40_000, 15_000),
 }
-MANY_QUERIES = {CATALOG: ("fresh-prices", 12, 20)}
+MANY_QUERIES = {CATALOG: ("fresh-prices", 18, 20)}
 
 
 def _endless_retries(target: ComponentId, severity: float, gradual: bool) -> Cause:
-    # The small failure: the catalog answers half a second later. The normal version
-    # waits long enough. This one gives up earlier, asks again, and never gets there.
-    patience = whole(400, 200, severity)
+    # The small failure: requests to the catalog take 30 to 330 ms longer. The normal
+    # version waits. This one gives up too early and closes the connection, so its next
+    # attempt pays the delay twice, and only one in ten of those gets there in time.
+    patience = whole(230, 190, severity)
     return Cause(
         "F15", target, severity,
         levels=(
             (Release(target, "keep-asking", patience),),
-            (Delay(target, CATALOG, 450),),
+            (Delay(target, CATALOG, 180, spread=150),),
         ),
         fix=(Restore(target), RestoreNetwork(CATALOG)),
         accepted=(_rollback(target),),
@@ -537,7 +539,7 @@ _TYPES = (
     FaultType("F01", "CPU limit set too low", (GATEWAY, CATALOG), _low_cpu),
     FaultType(
         "F02", "Memory grows until the container is killed",
-        (CATALOG, CHECKOUT, INVENTORY, PAYMENT), _growing_memory,
+        (CHECKOUT, INVENTORY, PAYMENT), _growing_memory,
     ),
     FaultType("F03", "Redis has too little memory", (REDIS,), _small_store),
     FaultType(
