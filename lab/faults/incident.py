@@ -165,6 +165,8 @@ class Recording:
             done.set()
         for helper in helpers:
             helper.join(timeout=120)
+            if helper.is_alive():
+                raise LabError("a helper still runs, two minutes after the end")
         if self.problems:
             raise self.problems[0]
 
