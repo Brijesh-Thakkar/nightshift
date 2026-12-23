@@ -3,7 +3,9 @@ name = "nightshift-core"
 version = "0.0.0"
 description = "Shared schemas, IDs, canonical JSON and the policy engine."
 requires-python = "==3.15.*"
-dependencies = []
+dependencies = [
+  "pydantic>=2.14.4",
+]
 
 [build-system]
 requires = ["uv_build==0.14.0"]
