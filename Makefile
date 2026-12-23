@@ -123,6 +123,10 @@ openapi: require-uv
 	$(RUN) python scripts/export_openapi.py
 	$(NPM) run generate --workspace apps/web
 
+.PHONY: schemas
+schemas: require-uv
+	$(RUN) python scripts/export_schemas.py
+
 .PHONY: dev-api
 dev-api: require-uv
 	$(RUN) python scripts/dev_api.py
