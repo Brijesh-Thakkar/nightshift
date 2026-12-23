@@ -6,6 +6,7 @@ and fixed words, never raw paths, IDs or text from a client.
 
 import resource
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
 from opentelemetry.instrumentation.redis import RedisInstrumentor
+from opentelemetry.instrumentation.utils import suppress_instrumentation
 from opentelemetry.logs import SeverityNumber
 from opentelemetry.metrics import (
     CallbackOptions,
@@ -231,6 +233,10 @@ class Telemetry:
             PsycopgInstrumentor.instrument_connection(
                 connection, tracer_provider=self.tracer_provider
             )
+
+    def quiet(self) -> AbstractContextManager[None]:
+        """Trace nothing inside. For loops that ask for work, mostly in vain."""
+        return suppress_instrumentation()
 
     def shutdown(self) -> None:
         """Send what is left. Each exporter gives up after its own time limit."""
