@@ -8,9 +8,15 @@ from nightshift_core.alert import Alert
 from nightshift_core.diagnosis import Diagnosis
 from nightshift_core.label import Label
 from nightshift_core.manifest import Manifest
+from nightshift_core.model import StrictModel
 
 SCHEMA_DIR = ROOT / "packages" / "core" / "schemas"
-MODELS = {"alert": Alert, "diagnosis": Diagnosis, "label": Label, "manifest": Manifest}
+MODELS: dict[str, type[StrictModel]] = {
+    "alert": Alert,
+    "diagnosis": Diagnosis,
+    "label": Label,
+    "manifest": Manifest,
+}
 
 
 def render() -> dict[str, str]:
