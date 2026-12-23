@@ -5,6 +5,7 @@ because no Redis server package exists for this Python version.
 """
 
 import json
+import random
 import signal
 import socket
 import subprocess
@@ -34,6 +35,7 @@ SERVICES = (
     "payment-provider",
 )
 FIRST_PORT = 8100
+PORT_RANGE = range(20_000, 30_000)
 DATABASE = "shop"
 START_TIMEOUT_S = 40.0
 # A little longer than the services give themselves.
@@ -92,15 +94,18 @@ def signals_deferred() -> Iterator[None]:
 
 
 def free_ports(count: int) -> list[int]:
-    """Find free ports. All are held until the last is found, so none repeats."""
-    probes = [socket.socket() for _ in range(count)]
-    try:
-        for probe in probes:
-            probe.bind((HOST, 0))
-        return [probe.getsockname()[1] for probe in probes]
-    finally:
-        for probe in probes:
-            probe.close()
+    """Find free ports below the range that Linux uses for outgoing connections.
+
+    One from that range could be taken again before the service listens on it.
+    """
+    found: list[int] = []
+    for port in random.sample(PORT_RANGE, len(PORT_RANGE)):
+        with socket.socket() as probe:
+            if probe.connect_ex((HOST, port)) != 0:
+                found.append(port)
+        if len(found) == count:
+            return found
+    raise RuntimeError("no free ports")
 
 
 @contextmanager

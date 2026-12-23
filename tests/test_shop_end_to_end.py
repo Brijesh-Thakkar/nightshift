@@ -12,7 +12,7 @@ from uuid import uuid4
 import httpx
 import pytest
 import redis
-from shop import SERVICES, Shop, running_shop
+from shop import SERVICES, Shop, free_ports, running_shop
 from shop_words import revealing_words
 from telemetry_receiver import Received, telemetry_receiver
 
@@ -108,6 +108,14 @@ def run(tmp_path_factory: pytest.TempPathFactory) -> Run:
         exit_codes=shop.exit_codes(),
         shop=shop,
     )
+
+
+def test_no_outgoing_connection_can_take_a_chosen_port() -> None:
+    """Linux picks the ports of outgoing connections from this range."""
+    limits = Path("/proc/sys/net/ipv4/ip_local_port_range").read_text()
+    ports = free_ports(50)
+    assert len(set(ports)) == 50
+    assert max(ports) < int(limits.split()[0])
 
 
 def test_the_order_the_stock_and_the_notification_agree(run: Run) -> None:
