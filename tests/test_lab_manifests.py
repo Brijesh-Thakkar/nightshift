@@ -65,6 +65,65 @@ def test_every_object_has_a_known_namespace() -> None:
             assert item.body["metadata"]["namespace"] in NAMESPACES, item
 
 
+def test_no_object_asks_for_another_namespace_than_its_folder() -> None:
+    """Kustomize would replace it without a word, as it once did with a Role."""
+    for path in MANIFESTS.glob("*/kustomization.yaml"):
+        settings = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for name in settings["resources"]:
+            for body in yaml.safe_load_all((path.parent / name).read_text("utf-8")):
+                wanted = body["metadata"].get("namespace")
+                if settings.get("namespace") and wanted:
+                    assert wanted == settings["namespace"], f"{path.parent.name}/{name}"
+
+
+# What each receiver reads. The receivers' READMEs and source code say so. If one of
+# these can't be listed, k8s_cluster sends nothing at all.
+RECEIVER_READS = {
+    "k8s_events": {"": {"events"}},
+    "k8s_cluster": {
+        "": {"pods", "replicationcontrollers", "resourcequotas", "services"},
+        "apps": {"daemonsets", "deployments", "replicasets", "statefulsets"},
+        "batch": {"cronjobs", "jobs"},
+        "autoscaling": {"horizontalpodautoscalers"},
+    },
+}
+
+
+@pytest.mark.parametrize("receiver", RECEIVER_READS)
+def test_the_collector_may_read_the_namespaces_it_watches(receiver: str) -> None:
+    config = yaml.safe_load(
+        (MANIFESTS / "telemetry/config/collector.yaml").read_text(encoding="utf-8")
+    )
+    pod = one("Deployment", "otel-collector")
+    account = {
+        "kind": "ServiceAccount",
+        "name": pod.pod["spec"]["serviceAccountName"],
+        "namespace": pod.body["metadata"]["namespace"],
+    }
+    for namespace in config["receivers"][receiver]["namespaces"]:
+        roles = {
+            item.body["roleRef"]["name"]
+            for item in of_kind("RoleBinding")
+            if item.body["metadata"]["namespace"] == namespace
+            and account in item.body["subjects"]
+        }
+        allowed = {
+            (group, resource)
+            for item in of_kind("Role")
+            if item.name in roles and item.body["metadata"]["namespace"] == namespace
+            for rule in item.body["rules"]
+            if {"get", "list", "watch"} <= set(rule["verbs"])
+            for group in rule["apiGroups"]
+            for resource in rule["resources"]
+        }
+        wanted = {
+            (group, resource)
+            for group, resources in RECEIVER_READS[receiver].items()
+            for resource in resources
+        }
+        assert wanted <= allowed, f"{receiver} in {namespace}"
+
+
 def test_the_shop_has_one_deployment_for_each_component() -> None:
     found = [item for item in of_kind("Deployment") if item.group == "shop"]
     assert sorted(item.name for item in found) == sorted(COMPONENTS)
