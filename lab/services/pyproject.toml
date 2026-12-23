@@ -1,0 +1,32 @@
+[project]
+name = "nightshift-shop"
+version = "0.1.0"
+description = "A small quick-commerce shop: seven services and a payment provider."
+requires-python = "==3.15.*"
+dependencies = [
+  "fastapi>=0.168.1",
+  "httpx>=0.29.0",
+  "opentelemetry-exporter-otlp-proto-http==1.46.1",
+  # The instrumentation packages exist only as pre-releases. Each one that resolves
+  # to a pre-release is listed, because uv accepts one only when it is named here.
+  "opentelemetry-exporter-http-transport==0.67b1",
+  "opentelemetry-exporter-otlp-common==0.67b1",
+  "opentelemetry-instrumentation==0.67b1",
+  "opentelemetry-instrumentation-asgi==0.67b1",
+  "opentelemetry-instrumentation-dbapi==0.67b1",
+  "opentelemetry-instrumentation-httpx==0.67b1",
+  "opentelemetry-instrumentation-psycopg==0.67b1",
+  "opentelemetry-instrumentation-redis==0.67b1",
+  "opentelemetry-sdk==1.46.1",
+  "opentelemetry-semantic-conventions==0.67b1",
+  "opentelemetry-util-http==0.67b1",
+  "psycopg[binary,pool]>=3.3.10",
+  "pydantic>=2.14.4",
+  "pydantic-settings>=2.16.4",
+  "redis>=8.0.0",
+  "uvicorn>=0.57.0",
+]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
