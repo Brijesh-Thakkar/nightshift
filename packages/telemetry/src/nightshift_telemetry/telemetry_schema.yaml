@@ -142,6 +142,8 @@ pod_fields:
       - Scheduled
       - Started
       - Succeeded
+      - SuccessfulCreate
+      - SuccessfulDelete
       - Terminated
       - Unhealthy
 
@@ -150,23 +152,41 @@ pod_fields:
 metrics:
   - cache.requests
   - cpu_percent
+  - cpu_throttled_percent
   - db.client.connection.count
   - db.client.connection.max
   - db.client.connection.pending_requests
+  - db.client.connection.wait_time
   - db.client.connection.wait_time.total
   - error_rate
   - http.client.request.duration
+  - http.client.requests
   - http.server.errors
   - http.server.request.duration
   - http.server.requests
+  - k8s.container.restarts
+  - k8s.deployment.available
+  - k8s.deployment.desired
   - latency_p95_ms
   - memory_bytes
+  - memory_percent
   - messaging.consumer.lag
   - messaging.delivery.duration
   - messaging.events
   - orders
   - payments
+  - postgresql.backends
+  - postgresql.blocks_read
+  - postgresql.commits
+  - postgresql.index.scans
+  - postgresql.rollbacks
   - process.memory.usage
+  - redis.clients.connected
+  - redis.commands
+  - redis.keys.evicted
+  - redis.keyspace.hits
+  - redis.keyspace.misses
+  - redis.memory.used
   - request_rate
 
 # The shop's route templates. A raw path never matches one that has a parameter.
@@ -194,7 +214,7 @@ routes:
 # DELETE are left out, because they can also be HTTP calls: they show no dependency.
 operations:
   postgres: [BEGIN, COMMIT, INSERT, ROLLBACK, SELECT, UPDATE, WITH]
-  redis: [DEL, EXPIRE, HDEL, HGETALL, HSET, LPUSH, MULTI, RPUSH, SET, XACK, XADD, XAUTOCLAIM, XGROUP, XINFO, XLEN, XPENDING, XREADGROUP]
+  redis: [DEL, EXPIRE, HDEL, HGETALL, HLEN, HSET, LPUSH, MULTI, RPUSH, SET, XACK, XADD, XAUTOCLAIM, XGROUP, XINFO, XLEN, XPENDING, XREADGROUP]
   other: ["process orders.events", "publish orders.events"]
 
 # Settings that a change may show, written as "pool_size: 4 -> 10" in its summary.
