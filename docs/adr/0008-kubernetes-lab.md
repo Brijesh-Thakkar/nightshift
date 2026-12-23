@@ -4,7 +4,7 @@
 
 ## Context
 
-The shop from [0006](0006-lab-shop.md) must run on Kubernetes with real telemetry, load, alerts and a change log (PRD LAB-01 to LAB-07). The cluster lives for one GitHub Actions job. Nobody here has Docker, so **CI runs the lab for the first time**. The last section lists what that leaves open.
+The shop from [0006](0006-lab-shop.md) must run on Kubernetes with real telemetry, load, alerts and a change log (PRD LAB-01 to LAB-07). The cluster lives for one GitHub Actions job. Nobody here has Docker, so **only CI runs the lab**. The last section lists what that leaves open.
 
 ## Decision
 
@@ -68,7 +68,7 @@ k6 makes about 20 requests a second: 60% of visits browse, 25% fill a basket and
 
 ## Known limits
 
-- **CI hasn't passed yet.** The first run passed 9 of 11 smoke checks: 94 s to a healthy shop, 1.9 GB of memory, 3.7 GB of images. Pod metrics and pod events were missing, because the Collector had no permission in the shop's namespace: Kustomize had moved its Role into another one. The alert test and the image scan haven't run in CI yet.
+- **Only CI has run the lab.** The first run passed 9 of 11 smoke checks. Pod metrics and pod events were missing, because Kustomize had moved the Collector's Role out of the shop's namespace. The second run passed every check, also the alert test and the image scan. The first run measured 94 s to a healthy shop, 1.9 GB of memory and 3.7 GB of images.
 - **A laptop with Docker should work, but this is untested.** It needs Linux x86_64.
 - **LAB-02:** memory is measured during the smoke test, not during the start.
 - **LAB-04 is partly met:** the log exists, but the agent has no way to query it yet. Somebody with cluster access can also change the shop without the tool.
