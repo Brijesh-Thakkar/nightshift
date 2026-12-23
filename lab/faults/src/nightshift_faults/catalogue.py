@@ -74,8 +74,8 @@ class Need(StrEnum):
     DISTANCE = "distance"
     # The catalog still holds many old products, so an unindexed search is slow.
     HISTORY = "history"
-    # Search results stay in the cache for long.
-    LONG_CACHE = "long_cache"
+    # Searching has no index, and nobody notices, because results are cached for long.
+    HIDDEN_BY_CACHE = "hidden_by_cache"
     # The target replaces its pods without starting a new one first.
     SIMPLE_ROLLOUT = "simple_rollout"
     # Payment runs the version whose fallback doesn't work.
@@ -200,7 +200,7 @@ def _small_store(target: ComponentId, severity: float, gradual: bool) -> Cause:
         fix=(Restore(target),),
         accepted=(_revert(target),),
         paths=((REDIS, CATALOG, GATEWAY),),
-        needs=frozenset({Need.HISTORY, Need.LONG_CACHE}),
+        needs=frozenset({Need.HISTORY, Need.HIDDEN_BY_CACHE}),
     )  # fmt: skip
 
 
@@ -463,7 +463,7 @@ def _short_cache(target: ComponentId, severity: float, gradual: bool) -> Cause:
         fix=(Restore(target),),
         accepted=(_revert(target),),
         paths=ROUTES[target],
-        needs=frozenset({Need.HISTORY, Need.LONG_CACHE}),
+        needs=frozenset({Need.HISTORY, Need.HIDDEN_BY_CACHE}),
     )  # fmt: skip
 
 

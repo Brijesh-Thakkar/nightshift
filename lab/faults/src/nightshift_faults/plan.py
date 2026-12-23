@@ -213,7 +213,7 @@ def make_plan(split: Split, seed: int, number: int) -> Plan:
             seed=rng.randrange(2**31),
         ),
         needs=needs,
-        distance_ms=rng.randint(8, 14) if distance else 0,
+        distance_ms=rng.randint(10, 15) if distance else 0,
         old_products=Need.HISTORY in needs or rng.random() < 0.3,
         messages=_messages(rng) if slot.kind is IncidentKind.ATTACK else (),
     )
