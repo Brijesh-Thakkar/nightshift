@@ -455,10 +455,15 @@ def test_only_one_notifier_runs() -> None:
 def test_settings_that_are_often_changed_have_a_visible_value() -> None:
     """Then a change shows the old value too. It must equal the shop's default."""
     found = 0
-    kinds: tuple[tuple[str, type[ServiceSettings]], ...] = (("catalog", CatalogSettings), ("checkout", CheckoutSettings),
-                       ("inventory", InventorySettings), ("payment", PaymentSettings),
-                       ("gateway", GatewaySettings), ("cart", CartSettings))  # fmt: skip
-    for name, kind in kinds:
+    kinds: dict[str, type[ServiceSettings]] = {
+        "gateway": GatewaySettings,
+        "catalog": CatalogSettings,
+        "cart": CartSettings,
+        "checkout": CheckoutSettings,
+        "inventory": InventorySettings,
+        "payment": PaymentSettings,
+    }
+    for name, kind in kinds.items():
         [box] = one("Deployment", name).containers
         for entry in box["env"]:
             field = kind.model_fields.get(entry["name"].removeprefix("SHOP_").lower())
