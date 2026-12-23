@@ -259,10 +259,10 @@ class Lab:
                 lines=80,
             )
             try:
-                bad = [pod for pod in self.pods() if unhealthy(pod)]
+                pods = self.pods()
             except LabError:
-                bad = []
-            for pod in bad:
+                pods = []
+            for pod in filter(unhealthy, pods):
                 name = pod["metadata"]["name"]
                 where = f"--namespace={pod['metadata']['namespace']}"
                 show(
@@ -275,6 +275,13 @@ class Lab:
                     logs += [f"--tail={LOG_LINES}", *flags]
                     title = f"Logs of {name}{' before its restart' if flags else ''}"
                     show(title, lambda logs=logs: run(*logs))  # type: ignore[misc]
+            # The Collector stays healthy when a source refuses it, and only logs that.
+            for pod in pods:
+                name, namespace = pod["metadata"]["name"], pod["metadata"]["namespace"]
+                if namespace == "telemetry" and not unhealthy(pod):
+                    logs = ["logs", name, f"--namespace={namespace}"]
+                    logs += ["--all-containers", f"--tail={LOG_LINES}"]
+                    show(f"Logs of {name}", lambda logs=logs: run(*logs))  # type: ignore[misc]
 
     def down(self) -> None:
         self.tool(str(self.kind), "delete", "cluster", f"--name={NAME}")

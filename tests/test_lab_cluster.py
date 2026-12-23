@@ -207,6 +207,26 @@ def test_diagnose_prints_everything_even_if_parts_fail(
     assert out.rstrip().endswith(f"::{token}::")
 
 
+def test_diagnose_shows_the_logs_of_healthy_telemetry_pods(
+    lab: Lab, programs: FakePrograms, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The Collector stays healthy when it may not read something, and only logs it."""
+    lab.kubectl.kubeconfig.write_text("x")
+    collector = pod("otel-collector-1", ready=True)
+    collector["metadata"]["namespace"] = "telemetry"
+    pods = json.dumps({"items": [pod("cart-1", ready=True), collector]})
+    programs.add("docker", Rule(""))
+    programs.add(
+        "kubectl",
+        Rule("get pods .*--output=json", pods),
+        Rule("get "),
+        Rule("logs otel-collector-1", "pods is forbidden\n"),
+    )
+    lab.diagnose()
+    assert "pods is forbidden" in capsys.readouterr().out
+    assert not [call for call in programs.calls() if "cart-1" in call]
+
+
 def test_diagnose_works_without_a_cluster(
     lab: Lab, programs: FakePrograms, capsys: pytest.CaptureFixture[str]
 ) -> None:
