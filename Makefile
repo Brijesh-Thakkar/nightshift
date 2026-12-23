@@ -69,11 +69,16 @@ types: require-uv worker-types
 imports: require-uv
 	$(RUN) lint-imports
 
+# Every branch of the code between raw telemetry and the tools (PRD section 14).
+TELEMETRY := packages/telemetry/src/nightshift_telemetry
+SANITIZER := $(TELEMETRY)/sanitizer.py,$(TELEMETRY)/safe.py,$(TELEMETRY)/redaction.py,$(TELEMETRY)/schema.py
+
 .PHONY: test
 test: require-uv build
 	$(RUN) coverage run -m pytest
 	$(RUN) coverage report --include='packages/core/*' --fail-under=85
 	$(RUN) coverage report --include='packages/telemetry/*' --fail-under=85
+	$(RUN) coverage report --include='$(SANITIZER)' --fail-under=100
 	$(NPM) run test --workspaces
 
 .PHONY: fmt-check

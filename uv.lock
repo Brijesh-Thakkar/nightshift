@@ -877,12 +877,16 @@ source = { editable = "packages/telemetry" }
 dependencies = [
     { name = "duckdb" },
     { name = "nightshift-core" },
+    { name = "numpy" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "duckdb", specifier = ">=2.0.1" },
     { name = "nightshift-core", editable = "packages/core" },
+    { name = "numpy", specifier = ">=2.5.5" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
 ]
 
 [[package]]

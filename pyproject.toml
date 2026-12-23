@@ -113,6 +113,7 @@ pythonpath = ["lab/deploy", "scripts", "tests"]
 addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers"]
 
 [tool.coverage.run]
+branch = true
 source = ["packages"]
 
 [tool.importlinter]
@@ -173,6 +174,13 @@ forbidden_modules = [
   "nightshift_recorder",
   "nightshift_shop",
 ]
+
+# The operator's view returns raw text, which the model must never see (PRD 6.5).
+[[tool.importlinter.contracts]]
+name = "the agent and its worker can't reach raw values"
+type = "forbidden"
+source_modules = ["nightshift_agent", "nightshift_worker"]
+forbidden_modules = ["nightshift_telemetry.operator_view"]
 
 [[tool.importlinter.contracts]]
 name = "evals may import core, telemetry and agent"
