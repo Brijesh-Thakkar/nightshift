@@ -67,7 +67,8 @@ def test_each_flag_belongs_to_the_service_that_reads_it() -> None:
 
 def test_every_flag_can_be_the_target_of_a_change() -> None:
     flags, targets = SCHEMA.flags, SCHEMA.change_fields["target"].values
-    assert targets == {component.value for component in ComponentId} | set(flags)
+    components = [component.value for component in ComponentId]
+    assert sorted(targets or ()) == sorted([*components, *flags])
     assert sorted(SCHEMA.log_fields["flag"].values or ()) == sorted(flags)
 
 
