@@ -35,6 +35,8 @@ PACKAGES = (
     Package("apps/executor", "nightshift_executor", frozenset({CORE})),
     Package("lab/faults", "nightshift_faults", frozenset({CORE})),
     Package("lab/recorder", "nightshift_recorder", frozenset({CORE, TELEMETRY})),
+    # The shop is the system under investigation, so nothing here may import it.
+    Package("lab/services", "nightshift_shop", frozenset()),
 )
 MODULES = frozenset(package.module for package in PACKAGES)
 
@@ -76,7 +78,7 @@ class PackageTest(unittest.TestCase):
 
 
 class ImportLinterConfigTest(unittest.TestCase):
-    def test_root_packages_are_the_nine_modules(self) -> None:
+    def test_root_packages_are_the_ten_modules(self) -> None:
         self.assertCountEqual(linter_config()["root_packages"], MODULES)
 
     def test_every_unlisted_import_is_forbidden(self) -> None:
