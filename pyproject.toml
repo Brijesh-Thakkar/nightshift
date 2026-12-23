@@ -95,11 +95,11 @@ files = [
   "scripts",
   "tests",
 ]
-mypy_path = ["scripts"]
+mypy_path = ["scripts", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts"]
+pythonpath = ["scripts", "tests"]
 addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers"]
 
 [tool.importlinter]
