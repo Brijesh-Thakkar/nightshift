@@ -1,0 +1,8 @@
+# Docker reads this file instead of the one in the repository root. Nothing goes into
+# the build unless it is listed here.
+*
+!pyproject.toml
+!uv.lock
+!lab/services/pyproject.toml
+!lab/services/src
+**/__pycache__
