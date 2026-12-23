@@ -4,7 +4,7 @@ from fastapi import APIRouter, FastAPI
 from pydantic import Field, HttpUrl
 
 from nightshift_shop.errors import ErrorCode, ServiceError
-from nightshift_shop.redis_store import RedisStore
+from nightshift_shop.redis_store import RedisStore, message
 from nightshift_shop.runtime import Parts, Runtime
 from nightshift_shop.schemas import (
     Charge,
@@ -72,9 +72,8 @@ class Payments:
         with self.redis.errors_hidden():
             if await self.redis.client.exists(mark):
                 return
-            payload = {"payload": request.model_dump_json()}
             async with self.redis.client.pipeline(transaction=True) as pipeline:
-                pipeline.xadd(QUEUE, {**payload, **self.runtime.telemetry.carrier()})
+                pipeline.xadd(QUEUE, message(request, self.runtime.telemetry.carrier()))
                 pipeline.set(mark, "1", ex=QUEUED_MARK_TTL_S)
                 await pipeline.execute()
         self.runtime.log.info(
