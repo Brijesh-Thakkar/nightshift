@@ -107,6 +107,9 @@ def test_openapi_also_updates_the_typescript_types() -> None:
         ("lab-change", "lab/deploy/changes.py list"),
         ("lab-rules", "lab/deploy/objectives.py"),
         ("lab-traffic", "lab/deploy/traffic.py"),
+        ("lab-plan", "lab/faults/incident.py plan --split"),
+        ("lab-record", "lab/faults/incident.py record --split"),
+        ("lab-report", "lab/faults/incident.py report --split"),
     ],
 )
 def test_lab_commands(target: str, command: str) -> None:
@@ -117,6 +120,13 @@ def test_lab_commands(target: str, command: str) -> None:
 def test_the_lab_installs_only_what_it_needs(target: str) -> None:
     """The six minutes of the lab workflow start before this."""
     assert "--only-group lab" in plan(target)
+
+
+def test_the_download_needs_the_number_of_a_run() -> None:
+    result = subprocess.run(  # noqa: S603  (fixed arguments)
+        [MAKE, "bundles-get"], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    assert result.returncode != 0 and "RUN_ID" in result.stderr
 
 
 def test_the_alert_test_uses_the_pinned_prometheus() -> None:
