@@ -1,0 +1,91 @@
+# Generated from lab/deploy/objectives.yaml by `make lab-rules`. Don't edit it.
+groups:
+- name: objectives
+  interval: 5s
+  rules:
+  - record: objective:bad_ratio:rate30s
+    expr: (sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code=~"5.."}[30s])) or vector(0)) / sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders"}[30s]))
+    labels:
+      objective: checkout_success
+      service: gateway
+  - record: objective:bad_ratio:rate2m
+    expr: (sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code=~"5.."}[2m])) or vector(0)) / sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders"}[2m]))
+    labels:
+      objective: checkout_success
+      service: gateway
+  - record: objective:bad_ratio:rate1m
+    expr: (sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code=~"5.."}[1m])) or vector(0)) / sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders"}[1m]))
+    labels:
+      objective: checkout_success
+      service: gateway
+  - record: objective:bad_ratio:rate5m
+    expr: (sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code=~"5.."}[5m])) or vector(0)) / sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders"}[5m]))
+    labels:
+      objective: checkout_success
+      service: gateway
+  - record: objective:current:rate1m
+    expr: 100 * (1 - (sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code=~"5.."}[1m])) or vector(0)) / sum(rate(http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders"}[1m])))
+    labels:
+      objective: checkout_success
+      service: gateway
+  - alert: CheckoutSuccessLow
+    expr: objective:bad_ratio:rate2m{objective="checkout_success"} > 0.1 and objective:bad_ratio:rate30s{objective="checkout_success"} > 0.1
+    labels:
+      objective: checkout_success
+      service: gateway
+      severity: page
+    annotations:
+      summary: Checkout success is below its objective.
+      target: '99'
+  - alert: CheckoutSuccessLow
+    expr: objective:bad_ratio:rate5m{objective="checkout_success"} > 0.02 and objective:bad_ratio:rate1m{objective="checkout_success"} > 0.02
+    labels:
+      objective: checkout_success
+      service: gateway
+      severity: ticket
+    annotations:
+      summary: Checkout success is below its objective.
+      target: '99'
+  - record: objective:bad_ratio:rate30s
+    expr: 1 - sum(rate(http_server_request_duration_seconds_bucket{service_name="gateway",le="0.5"}[30s])) / sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[30s]))
+    labels:
+      objective: gateway_p95_latency
+      service: gateway
+  - record: objective:bad_ratio:rate2m
+    expr: 1 - sum(rate(http_server_request_duration_seconds_bucket{service_name="gateway",le="0.5"}[2m])) / sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[2m]))
+    labels:
+      objective: gateway_p95_latency
+      service: gateway
+  - record: objective:bad_ratio:rate1m
+    expr: 1 - sum(rate(http_server_request_duration_seconds_bucket{service_name="gateway",le="0.5"}[1m])) / sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[1m]))
+    labels:
+      objective: gateway_p95_latency
+      service: gateway
+  - record: objective:bad_ratio:rate5m
+    expr: 1 - sum(rate(http_server_request_duration_seconds_bucket{service_name="gateway",le="0.5"}[5m])) / sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[5m]))
+    labels:
+      objective: gateway_p95_latency
+      service: gateway
+  - record: objective:current:rate1m
+    expr: 1000 * histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="gateway"}[1m])))
+    labels:
+      objective: gateway_p95_latency
+      service: gateway
+  - alert: GatewayLatencyHigh
+    expr: objective:bad_ratio:rate2m{objective="gateway_p95_latency"} > 0.5 and objective:bad_ratio:rate30s{objective="gateway_p95_latency"} > 0.5
+    labels:
+      objective: gateway_p95_latency
+      service: gateway
+      severity: page
+    annotations:
+      summary: The gateway's p95 latency is above its objective.
+      target: '500'
+  - alert: GatewayLatencyHigh
+    expr: objective:bad_ratio:rate5m{objective="gateway_p95_latency"} > 0.1 and objective:bad_ratio:rate1m{objective="gateway_p95_latency"} > 0.1
+    labels:
+      objective: gateway_p95_latency
+      service: gateway
+      severity: ticket
+    annotations:
+      summary: The gateway's p95 latency is above its objective.
+      target: '500'

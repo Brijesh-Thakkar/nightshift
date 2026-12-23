@@ -35,6 +35,11 @@ require-uv:
 bootstrap:
 	scripts/bootstrap.sh
 
+# Only what the lab's commands need. Docker has to be there already.
+.PHONY: bootstrap-lab
+bootstrap-lab:
+	scripts/bootstrap.sh lab
+
 .PHONY: setup
 setup: require-uv
 	$(UV) sync --locked
@@ -164,6 +169,50 @@ shop: require-uv
 .PHONY: log-templates
 log-templates: require-uv
 	$(RUN) python scripts/export_log_templates.py
+
+# The lab: a temporary Kubernetes cluster in Docker. Only GitHub Actions runs it so far.
+# These install two packages instead of everything, because the lab's start is timed.
+LAB := PYTHONPATH=scripts $(RUN) --only-group lab python lab/deploy
+PROMETHEUS = $(shell sed -n 's/^ *image: //p' lab/deploy/manifests/telemetry/prometheus.yaml)
+
+.PHONY: lab-up
+lab-up: require-uv
+	@$(LAB)/cluster.py up
+
+.PHONY: lab-status
+lab-status: require-uv
+	@$(LAB)/cluster.py status
+
+.PHONY: lab-smoke
+lab-smoke: require-uv
+	@$(LAB)/smoke.py
+
+.PHONY: lab-diagnose
+lab-diagnose: require-uv
+	@$(LAB)/cluster.py diagnose
+
+.PHONY: lab-down
+lab-down: require-uv
+	@$(LAB)/cluster.py down
+
+# Example: make lab-change ARGS="scale payment-provider 0"
+ARGS ?= list
+.PHONY: lab-change
+lab-change: require-uv
+	@$(LAB)/changes.py $(ARGS)
+
+.PHONY: lab-rules
+lab-rules: require-uv
+	$(RUN) python lab/deploy/objectives.py
+
+.PHONY: lab-rules-test
+lab-rules-test:
+	docker run --rm --network=none --tmpfs=/tmp --volume "$(CURDIR)/lab/deploy:/lab:ro" \
+		--workdir /lab --entrypoint promtool $(PROMETHEUS) test rules rules_test.yaml
+
+.PHONY: lab-traffic
+lab-traffic: require-uv
+	$(RUN) python lab/deploy/traffic.py
 
 # Only the deploy workflow can run this. It needs GitHub's sign-in token.
 .PHONY: deploy

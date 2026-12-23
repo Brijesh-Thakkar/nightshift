@@ -1,0 +1,20 @@
+# roles.sql belongs to the shop, so render this with
+#   kubectl kustomize --load-restrictor LoadRestrictionsNone lab/deploy/manifests/shop
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources:
+  - network.yaml
+  - postgres.yaml
+  - redis.yaml
+  - setup.yaml
+  - flags.yaml
+  - services.yaml
+configMapGenerator:
+  - name: postgres-setup
+    files:
+      - 10-roles.sql=../../../services/src/nightshift_shop/migrations/roles.sql
+      - 20-logins.sql=logins.sql
+  - name: redis-config
+    files:
+      - redis.conf

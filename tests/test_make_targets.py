@@ -96,6 +96,55 @@ def test_openapi_also_updates_the_typescript_types() -> None:
 
 
 @pytest.mark.parametrize(
+    ("target", "command"),
+    [
+        ("bootstrap-lab", "scripts/bootstrap.sh lab"),
+        ("lab-up", "lab/deploy/cluster.py up"),
+        ("lab-status", "lab/deploy/cluster.py status"),
+        ("lab-diagnose", "lab/deploy/cluster.py diagnose"),
+        ("lab-down", "lab/deploy/cluster.py down"),
+        ("lab-smoke", "lab/deploy/smoke.py"),
+        ("lab-change", "lab/deploy/changes.py list"),
+        ("lab-rules", "lab/deploy/objectives.py"),
+        ("lab-traffic", "lab/deploy/traffic.py"),
+    ],
+)
+def test_lab_commands(target: str, command: str) -> None:
+    assert command in plan(target)
+
+
+@pytest.mark.parametrize("target", ["lab-up", "lab-smoke", "lab-diagnose"])
+def test_the_lab_installs_only_what_it_needs(target: str) -> None:
+    """The six minutes of the lab workflow start before this."""
+    assert "--only-group lab" in plan(target)
+
+
+def test_the_alert_test_uses_the_pinned_prometheus() -> None:
+    commands = plan("lab-rules-test")
+    assert re.search(
+        r"quay\.io/prometheus/prometheus:\S+@sha256:[0-9a-f]{64}", commands
+    )
+    assert "--network=none" in commands
+
+
+def test_dependabot_sees_every_folder_with_an_image() -> None:
+    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    entry = text.partition("  - package-ecosystem: docker\n")[2].partition("\n\n")[0]
+    listed = set(re.findall(r"^ {6}- (/\S+)$", entry, re.MULTILINE))
+    images = {
+        f"/{path.parent.relative_to(ROOT)}"
+        for folder in ("apps", "lab")
+        for path in (ROOT / folder).rglob("*")
+        if "node_modules" not in path.parts
+        and (
+            path.name == "Dockerfile"
+            or (path.suffix == ".yaml" and "@sha256:" in path.read_text("utf-8"))
+        )
+    }
+    assert listed == images
+
+
+@pytest.mark.parametrize(
     "ecosystem", ["uv", "npm", "github-actions", "docker", "opentofu"]
 )
 def test_dependabot_waits_a_week(ecosystem: str) -> None:

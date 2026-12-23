@@ -2,7 +2,7 @@
 
 NightShift is planned as an on-call AI engineer that investigates outages in a microservices app, finds the root cause and shows the evidence. It will propose a fix from a fixed list, and a human must approve before anything runs.
 
-**Status:** Phase 1 has started. One page with live status runs locally, behind an edge Worker that signs each request to a small API. The code to deploy it is ready, but nothing is online yet. The small shop that the agent will investigate runs locally. The agent doesn't exist yet.
+**Status:** Phase 1 has started. One page with live status runs locally, behind an edge Worker that signs each request to a small API. The code to deploy it is ready, but nothing is online yet. The small shop that the agent will investigate runs locally. A temporary Kubernetes lab for it is built, and GitHub Actions has yet to run it. The agent doesn't exist yet.
 
 The full plan is in [docs/PRD.md](docs/PRD.md).
 
@@ -40,6 +40,8 @@ make shop   # seven services and a payment provider
 ```
 
 Open <http://127.0.0.1:8100/api/products?q=rice>. Ctrl+C stops it. [lab/services](lab/services/README.md) describes the services, and [this record](docs/adr/0006-lab-shop.md) explains the design.
+
+[lab/deploy](lab/deploy/README.md) runs the same shop on a temporary Kubernetes cluster, with telemetry, load, alerts and a change log. It is made for GitHub Actions and needs Docker.
 
 ## Deployment
 
