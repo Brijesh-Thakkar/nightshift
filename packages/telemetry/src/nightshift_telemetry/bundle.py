@@ -17,8 +17,8 @@ import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from io import BufferedReader
 from pathlib import Path
-from typing import BinaryIO
 
 import duckdb
 from pydantic import ValidationError
@@ -172,9 +172,9 @@ def _parse[M: StrictModel](model: type[M], path: Path, size: int) -> M:
         raise BundleError(message) from None
 
 
-def _open(path: Path) -> BinaryIO:
+def _open(path: Path) -> BufferedReader:
     """Open a file, and fail if it was replaced by a link since the check."""
-    return os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb")
+    return open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb")
 
 
 def _sha256(path: Path) -> str:
