@@ -260,6 +260,37 @@
       "fields": []
     },
     {
+      "event": "settings_invalid",
+      "message": "The settings are missing or not valid.",
+      "severity": "error",
+      "modules": [
+        "__main__"
+      ],
+      "fields": [
+        "reason"
+      ]
+    },
+    {
+      "event": "setup_done",
+      "message": "The database is prepared.",
+      "severity": "info",
+      "modules": [
+        "__main__"
+      ],
+      "fields": []
+    },
+    {
+      "event": "setup_failed",
+      "message": "The database could not be prepared.",
+      "severity": "error",
+      "modules": [
+        "__main__"
+      ],
+      "fields": [
+        "error_type"
+      ]
+    },
+    {
       "event": "stock_release_failed",
       "message": "Reserved stock could not be released.",
       "severity": "error",
