@@ -5,7 +5,7 @@ largest one that every sample of some whole minute reached.
 """
 
 import statistics
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -129,6 +129,18 @@ def make_alert(
     )
 
 
-def is_well(impact: Impact, alerts: Iterable[Fired]) -> bool:
-    """Whether the last minute was as good as the normal time, without any alert."""
-    return not is_enough(impact) and not list(alerts)
+def is_well(prometheus: Source, start: float, onset: float, now: float) -> bool:
+    """Whether every sample of the last minute was nearly as good as the normal time."""
+    for name in Objective:
+        normal = objective(prometheus, name, start, onset)
+        later = objective(prometheus, name, now - HOLD_S, now)
+        if not normal or len(later) < HOLD_S // STEP_S:
+            return False
+        level = statistics.median(value for _, value in normal)
+        if name is Objective.GATEWAY_P95_LATENCY:
+            good = all(v < MIN_P95_RATIO * max(1.0, level) for _, v in later)
+        else:
+            good = all(level - v < MIN_DROP_POINTS for _, v in later)
+        if not good:
+            return False
+    return True

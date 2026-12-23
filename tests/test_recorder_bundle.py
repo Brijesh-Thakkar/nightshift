@@ -19,7 +19,6 @@ from nightshift_recorder import writer
 from nightshift_recorder.checks import Problem, check_bundle, texts
 from nightshift_recorder.export import RecordError, Tables
 from nightshift_recorder.impact import (
-    Fired,
     Target,
     drop,
     fired_alerts,
@@ -211,8 +210,22 @@ def test_one_of_three_numbers_is_enough(
         notification_drop_points=numbers[2],
     )
     assert is_enough(impact) == enough
-    assert is_well(impact, []) != enough
-    assert not is_well(impact, [Fired(Objective.CHECKOUT_SUCCESS, START)])
+
+
+@pytest.mark.parametrize(
+    ("last", "well"),
+    [([100.0] * 7, True), ([97.0, *[100.0] * 6], False), ([100.0] * 3, False)],
+)
+def test_the_shop_is_well_after_a_whole_good_minute(
+    last: list[float], well: bool
+) -> None:
+    def answer(_: str, query: dict[str, str]) -> object:
+        after = float(query["start"]) > START + 300
+        return matrix(
+            ({}, [(t, str(v)) for t, v in every(*last if after else [100.0])])
+        )
+
+    assert is_well(Store(answer), START, START + 300, START + 900) == well
 
 
 def test_the_alert_is_the_first_one_that_really_fired() -> None:
