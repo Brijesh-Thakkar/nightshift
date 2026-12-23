@@ -5,6 +5,7 @@ from collections.abc import Iterable, Sequence
 from itertools import combinations
 from pathlib import Path
 
+from nightshift_agent.steps import Verification
 from nightshift_evals.results import ResultsError, ResultsFile, load_results
 from nightshift_evals.runs import Outcome
 from nightshift_evals.scoring import (
@@ -84,8 +85,19 @@ def _section(name: str, file: ResultsFile) -> list[str]:
         "",
         *_usage(scored),
         "",
+        *_checks(file),
         *_curve(scored),
     ]
+
+
+def _checks(file: ResultsFile) -> list[str]:
+    """An answer that failed its verification still counts, so this must show it."""
+    agents = [run.agent for run in file.runs if run.agent]
+    if not agents:
+        return []
+    found = Counter(agent.verification for agent in agents)
+    rows = [[item.value, str(found[item])] for item in Verification]
+    return [*_table(["Verification", "Runs"], rows), ""]
 
 
 def _title(file: ResultsFile) -> str:
