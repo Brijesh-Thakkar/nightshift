@@ -21,10 +21,11 @@
       "type": "string"
     },
     "Objective": {
-      "description": "The service-level objectives from LAB-06.",
+      "description": "The service-level objectives: two from LAB-06, and one for notifications.",
       "enum": [
         "checkout_success",
-        "gateway_p95_latency"
+        "gateway_p95_latency",
+        "order_notification"
       ],
       "title": "Objective",
       "type": "string"
@@ -44,7 +45,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "`observed` and `target` are in percent for success, and in ms for latency.",
+  "description": "`observed` and `target` are in ms for latency, and in percent for the others.",
   "properties": {
     "schema_version": {
       "$ref": "#/$defs/SchemaVersion"

@@ -13,14 +13,15 @@ from nightshift_core.model import (
 
 
 class Objective(StrEnum):
-    """The service-level objectives from LAB-06."""
+    """The service-level objectives: two from LAB-06, and one for notifications."""
 
     CHECKOUT_SUCCESS = "checkout_success"
     GATEWAY_P95_LATENCY = "gateway_p95_latency"
+    ORDER_NOTIFICATION = "order_notification"
 
 
 class Alert(StrictModel):
-    """`observed` and `target` are in percent for success, and in ms for latency."""
+    """`observed` and `target` are in ms for latency, and in percent for the others."""
 
     schema_version: SchemaVersion
     incident_id: IncidentId
