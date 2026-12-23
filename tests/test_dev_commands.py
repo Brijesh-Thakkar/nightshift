@@ -28,7 +28,7 @@ from local_postgres import (
 )
 
 MARKER = "NIGHTSHIFT_TEST_RUN"
-API_PORT, SITE_PORT = 8000, 8787
+API_PORT, SITE_PORT, SHOP_PORT = 8000, 8787, 8100
 
 
 def wait_for(condition: Callable[[], bool], what: str, seconds: float = 60) -> None:
@@ -120,7 +120,11 @@ def stop_and_check(
 
 SIGNALS = [signal.SIGINT, signal.SIGTERM, signal.SIGHUP]
 # Each command, with an address that answers once everything runs.
-COMMANDS = {"dev-api": (API_PORT, "/healthz"), "dev": (SITE_PORT, "/api/v1/status")}
+COMMANDS = {
+    "dev-api": (API_PORT, "/healthz"),
+    "dev": (SITE_PORT, "/api/v1/status"),
+    "shop": (SHOP_PORT, "/api/products"),
+}
 
 
 @pytest.mark.parametrize("target", COMMANDS)
