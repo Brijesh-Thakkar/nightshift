@@ -130,17 +130,27 @@ def make_alert(
 
 
 def is_well(prometheus: Source, start: float, onset: float, now: float) -> bool:
-    """Whether every sample of the last minute was nearly as good as the normal time."""
+    """Whether the last whole minute was nearly as good as the normal time.
+
+    Every sample of checkout success has to be good. The other two jump around: orders
+    and notifications are counted by two services, and there is only about one a second,
+    so one sample can miss what the next one has. For them the minute's middle counts.
+    """
     for name in Objective:
         normal = objective(prometheus, name, start, onset)
         later = objective(prometheus, name, now - HOLD_S, now)
         if not normal or len(later) < HOLD_S // STEP_S:
             return False
         level = statistics.median(value for _, value in normal)
-        if name is Objective.GATEWAY_P95_LATENCY:
-            good = all(v < MIN_P95_RATIO * max(1.0, level) for _, v in later)
-        else:
-            good = all(level - v < MIN_DROP_POINTS for _, v in later)
+        values = [value for _, value in later]
+        middle = statistics.median(values)
+        match name:
+            case Objective.CHECKOUT_SUCCESS:
+                good = level - min(values) < MIN_DROP_POINTS
+            case Objective.ORDER_NOTIFICATION:
+                good = level - middle < MIN_DROP_POINTS
+            case Objective.GATEWAY_P95_LATENCY:
+                good = middle < MIN_P95_RATIO * max(1.0, level)
         if not good:
             return False
     return True

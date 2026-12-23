@@ -212,18 +212,30 @@ def test_one_of_three_numbers_is_enough(
     assert is_enough(impact) == enough
 
 
+GOOD = {"checkout": [100.0] * 7, "order": [100.0] * 7, "gateway": [80.0] * 7}
+
+
 @pytest.mark.parametrize(
     ("last", "well"),
-    [([100.0] * 7, True), ([97.0, *[100.0] * 6], False), ([100.0] * 3, False)],
+    [
+        ({}, True),
+        ({"checkout": [97.0, *[100.0] * 6]}, False),
+        ({"checkout": [100.0] * 3}, False),
+        # A sample can miss an order that the next one has.
+        ({"order": [100.0, 96.0, 100.0, 100.0, 91.0, 100.0, 97.5]}, True),
+        ({"order": [100.0, 96.0, 97.0, 100.0, 91.0, 100.0, 97.5]}, False),
+        ({"gateway": [80.0, 170.0, 90.0, 85.0, 200.0, 90.0, 80.0]}, True),
+        ({"gateway": [170.0] * 7}, False),
+    ],
 )
 def test_the_shop_is_well_after_a_whole_good_minute(
-    last: list[float], well: bool
+    last: dict[str, list[float]], well: bool
 ) -> None:
     def answer(_: str, query: dict[str, str]) -> object:
+        name = next(name for name in GOOD if f'"{name}' in query["query"])
         after = float(query["start"]) > START + 300
-        return matrix(
-            ({}, [(t, str(v)) for t, v in every(*last if after else [100.0])])
-        )
+        values = {**GOOD, **last}[name] if after else GOOD[name]
+        return matrix(({}, [(t, str(v)) for t, v in every(*values)]))
 
     assert is_well(Store(answer), START, START + 300, START + 900) == well
 
