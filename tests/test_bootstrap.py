@@ -40,7 +40,9 @@ class BootstrapTest(unittest.TestCase):
     def test_the_lab_gets_only_its_own_tools(self) -> None:
         """The lab workflow has six minutes, so it must not install the scanners."""
         code = script_code(BOOTSTRAP)
-        self.assertRegex(code, r"(?m)^if ! wanted lab; then\n  :\nelif has_version \"\$KIND")
+        self.assertRegex(
+            code, r"(?m)^if ! wanted lab; then\n  :\nelif has_version \"\$KIND"
+        )
         for tool in ("GITLEAKS", "ACTIONLINT", "OSV_SCANNER", "TOFU"):
             self.assertRegex(
                 code, rf"(?m)^if ! wanted dev; then\n  :\nelif has_version \"\${tool}"
