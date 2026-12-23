@@ -2,8 +2,9 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from pydantic import BaseModel
 from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
@@ -55,3 +56,8 @@ class RedisStore:
             "Redis could not be used.",
             error_type=type(error).__name__,
         )
+
+
+def message(payload: BaseModel, headers: dict[str, str]) -> dict[Any, Any]:
+    """Build a stream message. The headers carry the trace of the sender."""
+    return {"payload": payload.model_dump_json(), **headers}
