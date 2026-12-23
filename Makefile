@@ -135,6 +135,14 @@ build:
 dev: require-uv build
 	$(RUN) python scripts/dev.py
 
+.PHONY: shop
+shop: require-uv
+	$(RUN) python scripts/shop.py
+
+.PHONY: log-templates
+log-templates: require-uv
+	$(RUN) python scripts/export_log_templates.py
+
 # Only the deploy workflow can run this. It needs GitHub's sign-in token.
 .PHONY: deploy
 deploy: require-uv
