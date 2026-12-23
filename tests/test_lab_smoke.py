@@ -103,6 +103,19 @@ def test_a_blocked_connection_must_really_be_blocked(
         test.network()
 
 
+def test_a_service_must_not_reach_the_kubernetes_api(
+    test: Smoke, programs: FakePrograms
+) -> None:
+    programs.add(
+        "kubectl",
+        Rule("(?s)deployment/catalog .* postgres 5432", "open\n"),
+        Rule("(?s)deployment/cart .* kubernetes.default 443", "open\n"),
+        Rule("exec", "blocked\n"),
+    )
+    with pytest.raises(CheckFailed, match="cart to kubernetes.default"):
+        test.network()
+
+
 def test_nothing_is_proved_if_no_connection_works(
     test: Smoke, programs: FakePrograms
 ) -> None:

@@ -228,12 +228,13 @@ class Smoke:
         ).strip()  # fmt: skip
 
     def network(self) -> str:
-        # Postgres and Prometheus are up, so only a policy can stop these.
+        # All of these are up, so only a policy can stop a connection.
         allowed = [("catalog", "postgres", 5432)]
         denied = [
             ("cart", "postgres", 5432),
             ("notifier", "gateway", 8080),
             ("gateway", "prometheus.telemetry", 9090),
+            ("cart", "kubernetes.default", 443),
         ]
         wrong = []
         for service, host, port in [*allowed, *denied]:
@@ -243,10 +244,8 @@ class Smoke:
                 wrong.append(f"{service} to {host} is {answer!r}, not {wanted!r}")
         if wrong:
             raise CheckFailed("; ".join(wrong))
-        # The network plugin never sees traffic from a pod to its own node.
-        node = self.connect("cart", "kubernetes.default", 443)
         names = ", ".join(f"{service} to {host}" for service, host, _ in denied)
-        return f"open: catalog to postgres. blocked: {names}. API server: {node}"
+        return f"open: catalog to postgres. blocked: {names}"
 
     # One order
 
