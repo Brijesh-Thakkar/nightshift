@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Incident bundle writer and validity checks."
 requires-python = "==3.15.*"
 dependencies = [
+  "duckdb>=2.0.1",
   "nightshift-core",
   "nightshift-telemetry",
 ]
