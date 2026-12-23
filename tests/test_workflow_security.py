@@ -156,7 +156,29 @@ jobs:
 class WorkflowTest(unittest.TestCase):
     def test_workflows_exist(self) -> None:
         names = {path.name for path in WORKFLOWS.glob("*")}
-        self.assertEqual({"ci.yml", "deploy.yml", "security.yml"}, names)
+        self.assertEqual({"ci.yml", "deploy.yml", "lab.yml", "security.yml"}, names)
+
+    def test_the_lab_has_no_secrets_and_a_limit(self) -> None:
+        text = (WORKFLOWS / "lab.yml").read_text(encoding="utf-8")
+        self.assertEqual(["lab"], list(jobs(text)))
+        self.assertIn("    timeout-minutes: 30", jobs(text)["lab"])
+        self.assertNotIn("secrets", text)
+        self.assertNotIn("write", text)
+        uses = [line for line in code_lines(text) if USES_KEY.search(line)]
+        self.assertEqual(1, len(uses))
+        self.assertIn("actions/checkout@", uses[0])
+
+    def test_the_lab_clock_starts_first_and_failures_are_shown(self) -> None:
+        text = (WORKFLOWS / "lab.yml").read_text(encoding="utf-8")
+        found = ["\n".join(step) for step in steps(text)]
+        self.assertIn("LAB_STARTED_AT", found[0])
+        order = [
+            next(i for i, step in enumerate(found) if f"run: make {name}" in step)
+            for name in ("lab-up", "lab-smoke", "lab-diagnose", "lab-down")
+        ]
+        self.assertEqual(sorted(order), order)
+        self.assertIn("if: failure()", found[order[2]])
+        self.assertIn("if: always()", found[order[3]])
 
     def test_ci_keeps_the_required_jobs(self) -> None:
         text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
