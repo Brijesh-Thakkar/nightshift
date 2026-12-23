@@ -1,0 +1,48 @@
+name: lab
+
+on:
+  pull_request:
+    paths:
+      - "lab/**"
+      - ".github/workflows/lab.yml"
+  schedule:
+    - cron: "43 4 * * 1" # Mondays at 04:43 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lab:
+    name: lab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # to check out the code
+    steps:
+      # The lab has six minutes from here to a healthy shop under load.
+      - name: Start the clock
+        run: echo "LAB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the lab's tools
+        run: make bootstrap-lab
+      - name: Start the cluster, the shop, the telemetry and the load
+        run: make lab-up
+      - name: Smoke test
+        run: make lab-smoke
+      - name: Test the alerts with the pinned Prometheus
+        run: make lab-rules-test
+      - name: Scan the shop's image for known vulnerabilities
+        run: scripts/scan_image.sh registry.shop.internal/shop:0.1.0
+      - name: Show pods, events and logs after a failure
+        if: failure()
+        run: make lab-diagnose
+      - name: Delete the cluster
+        if: always()
+        run: make lab-down
