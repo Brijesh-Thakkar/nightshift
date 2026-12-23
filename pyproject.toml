@@ -67,7 +67,7 @@ nightshift-telemetry = { workspace = true }
 nightshift-worker = { workspace = true }
 
 [tool.ruff]
-src = ["apps/*/src", "lab/*/src", "lab/deploy", "packages/*/src"]
+src = ["apps/*/src", "lab/*/src", "lab/deploy", "lab/faults", "packages/*/src"]
 # Ruff also formats Markdown. These paths are not ours to rewrite.
 extend-exclude = [".claude", "docs/PRD.md"]
 
@@ -99,17 +99,17 @@ files = [
   "apps/worker/src",
   "apps/executor/src",
   "lab/deploy",
-  "lab/faults/src",
+  "lab/faults",
   "lab/recorder/src",
   "lab/services/src",
   "scripts",
   "tests",
 ]
-mypy_path = ["lab/deploy", "scripts", "tests"]
+mypy_path = ["lab/deploy", "lab/faults", "scripts", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["lab/deploy", "scripts", "tests"]
+pythonpath = ["lab/deploy", "lab/faults", "scripts", "tests"]
 addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers"]
 
 [tool.coverage.run]
