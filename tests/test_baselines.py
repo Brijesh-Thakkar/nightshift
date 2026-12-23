@@ -109,6 +109,7 @@ def test_baselines_can_only_import_what_cannot_open_a_file() -> None:
         "numpy",
         "nightshift_core.components",
         "nightshift_core.diagnosis",
+        "nightshift_telemetry.backend",
         "nightshift_telemetry.bundle",
     }
     files = sorted(SOURCES.glob("*.py"))

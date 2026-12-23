@@ -19,7 +19,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from nightshift_telemetry.bundle import Bundle, MetricSeries
+from nightshift_telemetry.backend import MetricSeries
+from nightshift_telemetry.bundle import Bundle
 
 REFERENCE_SECONDS = 180
 FALLBACK_SECONDS = 60

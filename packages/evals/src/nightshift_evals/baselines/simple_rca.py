@@ -34,7 +34,8 @@ from nightshift_evals.baselines.onset import (
     values_between,
 )
 from nightshift_evals.baselines.ranking import to_diagnosis
-from nightshift_telemetry.bundle import Bundle, MetricSeries
+from nightshift_telemetry.backend import MetricSeries
+from nightshift_telemetry.bundle import Bundle
 
 SIGMAS = 3
 MAX_AGE_SECONDS = 60

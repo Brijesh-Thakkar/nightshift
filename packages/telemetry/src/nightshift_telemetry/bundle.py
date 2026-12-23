@@ -25,8 +25,9 @@ from pydantic import ValidationError
 
 from nightshift_core.alert import Alert
 from nightshift_core.components import ComponentId
-from nightshift_core.manifest import BundleFile, Manifest
+from nightshift_core.manifest import BundleFile, Manifest, Window
 from nightshift_core.model import StrictModel
+from nightshift_telemetry.backend import Change, LogLine, MetricSeries, PodEvent, Span
 from nightshift_telemetry.tables import TABLES, Table
 
 MANIFEST = "manifest.json"
@@ -40,39 +41,23 @@ class BundleError(Exception):
 
 
 @dataclass(frozen=True)
-class MetricSeries:
-    """Times are seconds since 1970 in UTC. A value is None if it wasn't recorded."""
-
-    service: ComponentId
-    metric: str
-    labels: tuple[tuple[str, str], ...]
-    times: list[float]
-    values: list[float | None]
-
-
-@dataclass(frozen=True)
-class LogLine:
-    time: float
-    service: ComponentId
-    severity: str
-    template_id: str
-
-
-@dataclass(frozen=True)
-class Span:
-    start: float
-    service: ComponentId
-    duration_ms: float
-    status: str
-
-
-@dataclass(frozen=True)
 class Bundle:
-    """A checked bundle. Its recovery data is left out on purpose."""
+    """A checked bundle, and the replay version of TelemetryBackend.
+
+    Its recovery data is left out on purpose.
+    """
 
     manifest: Manifest
     alert: Alert
     _connection: duckdb.DuckDBPyConnection
+
+    @property
+    def window(self) -> Window:
+        return self.manifest.window
+
+    @property
+    def services(self) -> tuple[ComponentId, ...]:
+        return self.manifest.services
 
     def metric_series(self) -> list[MetricSeries]:
         rows = self._connection.execute(
@@ -92,21 +77,39 @@ class Bundle:
 
     def logs(self) -> list[LogLine]:
         rows = self._connection.execute(
-            "SELECT epoch_us(ts), service, severity, template_id FROM logs ORDER BY ALL"
+            "SELECT epoch_us(ts), service, severity, template_id, fields, trace_id "
+            "FROM logs ORDER BY ALL"
         ).fetchall()
         return [
-            LogLine(time / 1e6, ComponentId(service), severity, template_id)
-            for time, service, severity, template_id in rows
+            LogLine(time / 1e6, ComponentId(service), severity, template, fields, trace)
+            for time, service, severity, template, fields, trace in rows
         ]
 
     def spans(self) -> list[Span]:
         rows = self._connection.execute(
-            'SELECT epoch_us("start"), service, duration, status '
-            "FROM traces ORDER BY ALL"
+            'SELECT epoch_us("start"), service, duration, status, trace_id, span_id, '
+            "parent_id, operation FROM traces ORDER BY ALL"
         ).fetchall()
         return [
-            Span(start / 1e6, ComponentId(service), duration, status)
-            for start, service, duration, status in rows
+            Span(start / 1e6, ComponentId(service), duration, status, *names)
+            for start, service, duration, status, *names in rows
+        ]
+
+    def changes(self) -> list[Change]:
+        rows = self._connection.execute(
+            "SELECT epoch_us(ts), kind, target, actor_role, summary, diff_ref "
+            "FROM changes ORDER BY ALL"
+        ).fetchall()
+        return [Change(time / 1e6, *values) for time, *values in rows]
+
+    def pod_events(self) -> list[PodEvent]:
+        rows = self._connection.execute(
+            "SELECT epoch_us(ts), service, pod, kind, reason, count "
+            "FROM k8s ORDER BY ALL"
+        ).fetchall()
+        return [
+            PodEvent(time / 1e6, ComponentId(service), *values)
+            for time, service, *values in rows
         ]
 
 
