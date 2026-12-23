@@ -28,8 +28,12 @@ dev = [
   "pixeltable-pgserver>=0.7.2",
   "pytest>=9.2.0",
   "ruff>=0.17.7",
+  "types-pyyaml>=6.0.12",
   "zizmor>=1.33.1",
+  { include-group = "lab" },
 ]
+# What the lab's own commands need. The lab workflow installs only this group.
+lab = ["pydantic>=2.14.4", "pyyaml>=6.0.5"]
 
 [tool.uv]
 package = false
