@@ -70,7 +70,17 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make eval-report`: print the report of all files in `results/runs`. It stops with an error while there are none.
 - `make shop`: run the lab's shop: eight processes, a throwaway Postgres and a Redis stand-in. The gateway is on `127.0.0.1:8100` and the others on the next seven ports. Ctrl+C stops everything and deletes the data.
 - `make log-templates`: regenerate `lab/services/log_templates.json` after changing a log call in the shop
+- `make lab-rules`: regenerate the alert rules after changing `lab/deploy/objectives.yaml`
+- `make lab-traffic`: regenerate the load's catalogue and print how long the stock lasts
 - `make openapi`: regenerate `apps/api/openapi.json` and the page's types after changing a route or schema
+
+These need Docker, so never run them in the sandbox. The lab workflow runs them in CI. On a laptop they are untested.
+
+- `make bootstrap-lab`: install only the lab's tools. This one needs no Docker, only GitHub.
+- `make lab-up`, `make lab-status` and `make lab-down`: start, show and delete the temporary cluster
+- `make lab-smoke`: check the running lab. `make lab-diagnose` prints events and logs of unhealthy pods.
+- `make lab-change ARGS="..."`: change the running shop and record it. Without `ARGS` it shows the change log.
+- `make lab-rules-test`: test the alerts with the pinned Prometheus image
 
 These touch production. Never run them, and never run `gcloud`, or `tofu plan` or `tofu apply` against real state. The user does that by hand with `docs/runbooks/`.
 
