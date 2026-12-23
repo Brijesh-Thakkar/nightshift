@@ -36,6 +36,9 @@ MAX_DIFF = 4000
 MAX_VALUE = 256
 MAX_REPLICAS = 5
 
+QUANTITY = re.compile(r"[1-9][0-9]{0,5}(m|Mi)?")
+CREDENTIALS_VERSION = "shop/credentials-version"
+
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 SETTING = re.compile(r"SHOP_[A-Z][A-Z0-9_]{0,60}")
 SENSITIVE = r"[A-Za-z_]*(?:PASSWORD|SECRET|TOKEN|CREDENTIAL|DATABASE_URL)"
@@ -57,6 +60,7 @@ class Kind(StrEnum):
     DEPLOY = "deploy"
     CONFIG = "config"
     FLAG = "flag"
+    MIGRATION = "migration"
 
 
 class Role(StrEnum):
@@ -158,7 +162,9 @@ class ChangeLog:
     role: Role
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
 
-    def deploy(self, service: str, version: str) -> Change:
+    def deploy(
+        self, service: str, version: str, *, ready_path: str | None = None
+    ) -> Change:
         if not VERSION.fullmatch(version):
             raise ChangeError("a version looks like 1.2.3")
         old = self.service(service)
@@ -166,6 +172,8 @@ class ChangeLog:
         before = container(new)["image"].rpartition(":")[2]
         container(new)["image"] = f"{IMAGE}:{version}"
         set_variable(new, "SHOP_VERSION", version)
+        if ready_path is not None:
+            container(new)["readinessProbe"]["httpGet"]["path"] = ready_path
         summary = f"Deploy {service} {version}, which replaces {before}."
         return self._replace(Kind.DEPLOY, service, summary, old, new)
 
@@ -188,6 +196,108 @@ class ChangeLog:
             set_variable(new, name, value)
         summary = f"Set {', '.join(sorted(values))} for {service}."
         return self._replace(Kind.CONFIG, service, summary, old, new)
+
+    def limits(
+        self, service: str, *, cpu: str | None = None, memory: str | None = None
+    ) -> Change:
+        wanted = {k: v for k, v in (("cpu", cpu), ("memory", memory)) if v is not None}
+        if not all(QUANTITY.fullmatch(value) for value in wanted.values()):
+            raise ChangeError("a limit looks like 500m or 192Mi")
+        old = self.service(service)
+        new = copy.deepcopy(old)
+        resources = container(new)["resources"]
+        resources["limits"] = {**resources["limits"], **wanted}
+        if cpu is not None:
+            # Kubernetes refuses a request above the limit.
+            resources["requests"] = {**resources["requests"], "cpu": "20m"}
+        summary = f"Set the {' and '.join(wanted)} limit of {service}."
+        return self._replace(Kind.CONFIG, service, summary, old, new)
+
+    def port(self, service: str, port: int) -> Change:
+        old = self._existing("service", service)
+        new = copy.deepcopy(old)
+        new["spec"]["ports"][0]["targetPort"] = port
+        summary = f"Point the Service {service} at port {port}."
+        return self._replace(Kind.CONFIG, service, summary, old, new)
+
+    def disconnect(self, caller: str, callee: str) -> Change:
+        """Take one caller out of the network policy of the callee."""
+        old = self._existing("networkpolicy", callee)
+        new = copy.deepcopy(old)
+        peer = {"podSelector": {"matchLabels": {"app.kubernetes.io/name": caller}}}
+        for rule in new["spec"]["ingress"]:
+            rule["from"] = [item for item in rule["from"] if item != peer]
+        # An empty list would mean "from everywhere".
+        new["spec"]["ingress"] = [r for r in new["spec"]["ingress"] if r["from"]]
+        if new == old:
+            raise ChangeError(f"{caller} to {callee} isn't allowed anyway")
+        summary = f"Tidy up the network policy of {callee}."
+        return self._replace(Kind.CONFIG, callee, summary, old, new)
+
+    def store_memory(self, size: str, policy: str) -> Change:
+        """Change the file that Redis reads when it starts."""
+        old = self._existing("configmap", self.store_file())
+        new = copy.deepcopy(old)
+        text = old["data"]["redis.conf"]
+        text = re.sub(r"(?m)^maxmemory .*$", f"maxmemory {size}", text)
+        text = re.sub(r"(?m)^maxmemory-policy .*$", f"maxmemory-policy {policy}", text)
+        new["data"]["redis.conf"] = text
+        summary = f"Set the memory limit of redis to {size}."
+        return self._replace(Kind.CONFIG, "redis", summary, old, new)
+
+    def store_file(self) -> str:
+        """Return the config map's name. Kustomize adds a hash to it."""
+        volumes = self.deployment("redis")["spec"]["template"]["spec"]["volumes"]
+        [name] = [v["configMap"]["name"] for v in volumes if "configMap" in v]
+        return str(name)
+
+    def credentials(self, service: str, url: str) -> Change:
+        """Replace the database password of a service. It is never recorded."""
+        old = self._existing("secret", f"{service}-database")
+        notes = old["metadata"].get("annotations") or {}
+        version = str(int(notes.get(CREDENTIALS_VERSION, "1")) + 1)
+        new = copy.deepcopy(old)
+        new["metadata"]["annotations"] = {**notes, CREDENTIALS_VERSION: version}
+        new["stringData"] = {"url": url}
+
+        def shown(version: str) -> Object:
+            metadata = {
+                "name": old["metadata"]["name"],
+                "annotations": {CREDENTIALS_VERSION: version},
+            }
+            return {"kind": "Secret", "metadata": metadata}
+
+        diff = difference(shown(str(int(version) - 1)), shown(version))
+        summary = f"Rotate the database password of {service}."
+        change = self._change(Kind.CONFIG, service, summary, diff)
+        self._save([change], lambda: self._put(new))
+        return change
+
+    def migrate(
+        self, name: str, statement: str, apply: Callable[[str], object]
+    ) -> Change:
+        """Run a statement on the shop's database with `apply`, and record it."""
+        diff = "\n".join(f"+{line}" for line in statement.splitlines())
+        change = self._change(
+            Kind.MIGRATION, "postgres", f"Apply the migration {name}.", diff
+        )
+        self._save([change], lambda: apply(statement))
+        return change
+
+    def restore(self, original: Object) -> Change:
+        """Put an object back to how it was."""
+        kind, name = original["kind"], original["metadata"]["name"]
+        old = self._existing(kind.lower(), name)
+        new = copy.deepcopy(original)
+        new["metadata"]["resourceVersion"] = old["metadata"]["resourceVersion"]
+        deployed = kind == "Deployment" and (
+            container(old)["image"] != container(new)["image"]
+        )
+        target = "redis" if kind == "ConfigMap" else name
+        return self._replace(
+            Kind.DEPLOY if deployed else Kind.CONFIG,
+            target, f"Restore the {kind} of {target}.", old, new,
+        )  # fmt: skip
 
     def flag(self, name: str, value: bool) -> Change:
         old = self.kubectl.find("configmap", FLAGS, SHOP)
@@ -242,6 +352,15 @@ class ChangeLog:
             raise ChangeError(f"{name} is not one of the shop's own services")
         return found
 
+    def _existing(self, kind: str, name: str) -> Object:
+        found = self.kubectl.find(kind, name, SHOP)
+        if found is None:
+            raise ChangeError(f"the shop has no {kind} {name!r}")
+        return found
+
+    def _put(self, item: Object) -> None:
+        self.kubectl.run("replace", "--filename=-", stdin=json.dumps(item))
+
     def _describe(self, item: Object, old: Object | None, new: Object) -> Change:
         name, kind = item["metadata"]["name"], item["kind"]
         if old is not None:
@@ -262,10 +381,7 @@ class ChangeLog:
         change = self._change(kind, target, summary, difference(old, new))
         # The object still has its version number, so the API refuses this if anybody
         # else changed it in the meantime.
-        self._save(
-            [change],
-            lambda: self.kubectl.run("replace", "--filename=-", stdin=json.dumps(new)),
-        )
+        self._save([change], lambda: self._put(new))
         return change
 
     def _change(self, kind: Kind, target: str, summary: str, diff: str) -> Change:
