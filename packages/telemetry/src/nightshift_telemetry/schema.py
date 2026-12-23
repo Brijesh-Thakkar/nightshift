@@ -96,6 +96,7 @@ class TelemetrySchema(StrictModel):
     span_columns: dict[str, Rule]
     metric_labels: dict[str, Rule]
     change_fields: dict[str, Rule]
+    flags: dict[str, ComponentId]
     pod_fields: dict[str, Rule]
     metrics: frozenset[str]
     routes: frozenset[str]
@@ -120,6 +121,12 @@ class TelemetrySchema(StrictModel):
         if shape is Shape.OPERATION:
             return self._is_operation(value)
         return PATTERNS[shape].fullmatch(value) is not None
+
+    def service_of(self, target: str) -> ComponentId | None:
+        """Return the component that a change touched, also if its target is a flag."""
+        if target in self.flags:
+            return self.flags[target]
+        return ComponentId(target) if target in set(ComponentId) else None
 
     def store_of(self, operation: str) -> ComponentId | None:
         """Return the store that a span's command went to, if the name shows it."""

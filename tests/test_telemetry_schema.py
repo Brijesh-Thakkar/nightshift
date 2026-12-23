@@ -46,6 +46,45 @@ def test_routes_are_the_shops_routes() -> None:
     assert found | {"unmatched"} == SCHEMA.routes
 
 
+def test_each_flag_belongs_to_the_service_that_reads_it() -> None:
+    source = ast.parse((SHOP / "flags.py").read_text(encoding="utf-8"))
+    declared = {
+        str(field.target.id)
+        for node in source.body
+        if isinstance(node, ast.ClassDef) and node.name == "Flags"
+        for field in node.body
+        if isinstance(field, ast.AnnAssign) and isinstance(field.target, ast.Name)
+    }
+    readers: dict[str, set[str]] = {}
+    for path in (SHOP / "services").glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for flag in re.findall(r"flags\.current\.([a-z_]+)", text):
+            readers.setdefault(flag, set()).add(path.stem.replace("_", "-"))
+    assert declared
+    assert set(readers) == declared
+    assert {flag: {owner.value} for flag, owner in SCHEMA.flags.items()} == readers
+
+
+def test_every_flag_can_be_the_target_of_a_change() -> None:
+    flags, targets = SCHEMA.flags, SCHEMA.change_fields["target"].values
+    assert targets == {component.value for component in ComponentId} | set(flags)
+    assert sorted(SCHEMA.log_fields["flag"].values or ()) == sorted(flags)
+
+
+@pytest.mark.parametrize(
+    ("target", "service"),
+    [
+        ("payment_fallback", ComponentId.PAYMENT),
+        ("cart", ComponentId.CART),
+        ("CHANGE_TARGET_1234567890", None),
+    ],
+)
+def test_a_change_belongs_to_a_service(
+    target: str, service: ComponentId | None
+) -> None:
+    assert SCHEMA.service_of(target) is service
+
+
 def test_every_metric_of_the_shop_is_known() -> None:
     text = "".join(p.read_text(encoding="utf-8") for p in SHOP.rglob("*.py"))
     names = re.findall(
@@ -104,6 +143,7 @@ def changed(path: list[str], value: object) -> str:
     [
         (["schema_version"], 2),
         (["surprise"], {}),
+        (["flags", "x"], "somewhere"),
         (["log_fields", "x"], {}),
         (["log_fields", "x"], {"trust": "maybe"}),
         (["log_fields", "x"], {"trust": "trusted"}),
