@@ -13,14 +13,14 @@ from shop_words import revealing_words
 from test_recorder_export import Reply, matrix, trace
 
 from changes import Change
-from incident import Recording, allowed, numbers, record, send
+from incident import Recording, allowed, main, numbers, record, send
 from kubectl import LabError
 from nightshift_core.label import IncidentKind, Label
 from nightshift_evals.dataset import Split as DataSplit
 from nightshift_evals.dataset import load_split
 from nightshift_faults.operations import Operation, Recorded
 from nightshift_faults.plan import Message, Place, Plan, Split, make_plan, slots
-from nightshift_recorder.outcome import Reason
+from nightshift_recorder.outcome import Outcome, Reason
 from nightshift_telemetry.bundle import open_bundle
 
 BEGIN = 1_798_000_000.0
@@ -59,7 +59,7 @@ class World:
 
     def prepare(self, plan: Plan) -> None:
         if self.broken == "prepare":
-            raise LabError("kubectl replace deployment/payment: refused")
+            raise LabError("F07: deployment/payment: refused")
 
     def do(self, operation: Operation) -> list[Change]:
         self.done.append((self.clock.now, operation))
@@ -195,7 +195,9 @@ def test_an_incident_becomes_a_bundle_and_a_separate_label(
     assert outcome.reason is None, outcome.detail
     assert outcome.incident_id is not None
     folder = tmp_path / "bundles" / outcome.incident_id
-    text = (tmp_path / "labels" / f"{outcome.incident_id}.json").read_bytes()
+    text = (
+        tmp_path / "private" / "labels" / f"{outcome.incident_id}.json"
+    ).read_bytes()
     label = Label.model_validate_json(text)
     assert label.kind is kind and len(label.faults) == len(world.plan.causes)
     assert len(label.decoy_change_ids) == len(world.plan.harmless)
@@ -221,7 +223,7 @@ def test_the_result_fits_the_scoring_code(world: World, tmp_path: Path) -> None:
     (tmp_path / "out" / "bundles" / str(outcome.incident_id)).rename(
         split / str(outcome.incident_id)
     )
-    (tmp_path / "out" / "labels").rename(split / "labels")
+    (tmp_path / "out" / "private" / "labels").rename(split / "labels")
     [item] = load_split(tmp_path / "bundles", DataSplit.DEV).items
     assert item.label.seed == 1
 
@@ -234,7 +236,7 @@ def test_a_quiet_incident_needs_an_alert_too(tmp_path: Path) -> None:
 def rejected(world: World, out: Path) -> Reason | None:
     outcome = record(recording(world, out))
     assert outcome.incident_id is None or outcome.reason is None
-    for name in ("bundles", "labels"):
+    for name in ("bundles", "private/labels"):
         folder = out / name
         assert not folder.exists() or not list(folder.iterdir())
     return outcome.reason
@@ -287,7 +289,7 @@ def test_the_log_of_the_pilot_explains_a_failure(
     world = World(make_plan(Split.PILOT, 1, 0))
     world.broken = "prepare"
     record(recording(world, tmp_path))
-    assert "deployment/payment: refused" in capsys.readouterr().out
+    assert "F??: deployment/payment: refused" in capsys.readouterr().out
 
 
 def test_the_test_split_is_refused() -> None:
@@ -312,3 +314,41 @@ def test_planted_texts_are_sent_where_a_customer_can_write() -> None:
     assert (
         cart.startswith("PUT /api/carts/") and "'delivery_note': 'Hello there'" in order
     )
+
+
+@pytest.mark.parametrize(
+    ("split", "reason", "fails"),
+    [
+        ("dev", None, False), ("dev", Reason.WEAK, False),
+        ("dev", Reason.CRASHED, True), ("sample", Reason.WEAK, True),
+        ("sample", None, False),
+    ],
+)  # fmt: skip
+def test_the_report_fails_only_if_the_recorder_did(
+    split: str,
+    reason: Reason | None,
+    fails: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = tmp_path / "label-0" / "outcomes"
+    folder.mkdir(parents=True)
+    made = Outcome(
+        split=split, seed=1, number=0, reason=reason, minutes=1,
+        incident_id=None if reason else "inc_0000",
+        manifest_sha256=None if reason else "a" * 64,
+        label_sha256=None if reason else "a" * 64,
+    )  # fmt: skip
+    (folder / "0.json").write_text(made.model_dump_json(), encoding="utf-8")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr("sys.argv", [
+        "incident.py", "report", "--split", split, "--seed", "1",
+        "--numbers", "[0]", "--out", str(tmp_path),
+    ])  # fmt: skip
+    if fails:
+        with pytest.raises(SystemExit, match="not every"):
+            main()
+    else:
+        main()
+    assert f"Rejected: {1 if reason else 0} " in capsys.readouterr().out

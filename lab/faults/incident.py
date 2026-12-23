@@ -5,13 +5,15 @@
     python lab/faults/incident.py report --numbers "[0, 1]" --out DIR
 
 The log never says what an incident is about. For the dataset it names only the step
-that failed. The rest is in DIR/outcomes, which belongs to the labels' side.
+that failed. The rest is in DIR/private, together with the labels.
 """
 
 import argparse
 import base64
+import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import threading
@@ -66,8 +68,11 @@ LAG_S = 20
 TRACE_PAUSE_S = 30
 WARM_THREADS = 3
 STORES = {"prometheus": 9090, "loki": 3100, "jaeger": 16686}
+# Labels, outcomes and details. Never uploaded together with the bundles.
+PRIVATE = "private"
 # These two aren't part of the dataset, so their log may explain a failure.
 OPEN = (Split.PILOT, Split.SAMPLE)
+FAULT_ID = re.compile(r"\bF\d\d\b")
 
 
 class Rejected(Exception):  # noqa: N818  (it isn't an error)
@@ -187,7 +192,7 @@ class Recording:
         except RecordError as error:
             raise Rejected(Reason.TOO_LARGE, str(error)) from error
         self.check(folder, [change.id for change in fix])
-        labels = self.out / "labels"
+        labels = self.out / PRIVATE / "labels"
         labels.mkdir(parents=True, exist_ok=True)
         path = labels / f"{alert.incident_id}.json"
         path.write_text(label.model_dump_json(indent=2), encoding="utf-8")
@@ -444,6 +449,10 @@ def send(shop: HttpClient, message: Message) -> None:
             )
 
 
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def record(recording: Recording) -> Outcome:
     """Run it, and always return what became of it."""
     plan, begin = recording.plan, time.monotonic()
@@ -466,15 +475,20 @@ def record(recording: Recording) -> Outcome:
         print(f"Rejected at '{recording.step}': {reason.value}.")
         if plan.split in OPEN:
             with plain_output():
-                print(detail)
+                print(FAULT_ID.sub("F??", detail))
         else:
             print("The details are in the artifact with the labels.")
+    made = recording.out
+    bundle = made / "bundles" / str(incident_id) / "manifest.json"
+    label = made / PRIVATE / "labels" / f"{incident_id}.json"
     return Outcome(
         split=plan.split.value,
         seed=plan.seed,
         number=plan.number,
         incident_id=incident_id,
         reason=reason,
+        manifest_sha256=sha256(bundle) if incident_id else None,
+        label_sha256=sha256(label) if incident_id else None,
         detail=detail[-2000:],
         minutes=round((time.monotonic() - begin) / 60, 1),
     )
@@ -535,7 +549,7 @@ def main() -> None:
             plan = make_plan(arguments.split, arguments.seed, arguments.number)
             made = Recording(plan, Stage(lab), ClusterDoors(lab), arguments.out)
             outcome = record(made)
-            folder = arguments.out / "outcomes"
+            folder = arguments.out / PRIVATE / "outcomes"
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / f"{outcome.number}.json"
             path.write_text(outcome.model_dump_json(indent=2), encoding="utf-8")
@@ -549,6 +563,11 @@ def main() -> None:
             if result.again:
                 listed = ",".join(str(number) for number in result.again)
                 show(f"To record the rejected ones again: numbers {listed}, new seed.")
+            # In the dataset a rejected incident is a result. In a pull request it means
+            # that the way from end to end is broken.
+            broken = {Reason.CRASHED, Reason.LOST} & set(result.reasons)
+            if broken or (arguments.split is Split.SAMPLE and result.rejected):
+                sys.exit("incident: not every incident was recorded, see the table")
 
 
 if __name__ == "__main__":

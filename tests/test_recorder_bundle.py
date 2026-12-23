@@ -259,6 +259,8 @@ def outcome(number: int, reason: Reason | None = None) -> Outcome:
     return Outcome(
         split="dev", seed=1, number=number, reason=reason, minutes=20,
         incident_id=None if reason else f"inc_{number:04}",
+        manifest_sha256=None if reason else "a" * 64,
+        label_sha256=None if reason else "b" * 64,
     )  # fmt: skip
 
 
@@ -280,6 +282,8 @@ def test_outcomes_that_do_not_fit_are_refused() -> None:
         report([1], [outcome(1), outcome(1)])
     with pytest.raises(ValueError, match="has an ID"):
         Outcome(**{**outcome(1).model_dump(), "incident_id": None})
+    with pytest.raises(ValueError, match="has hashes"):
+        Outcome(**{**outcome(1).model_dump(), "label_sha256": None})
 
 
 def test_the_summary_says_nothing_about_an_incident() -> None:

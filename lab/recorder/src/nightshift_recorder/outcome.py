@@ -11,7 +11,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
-from nightshift_core.model import IncidentId, StrictModel
+from nightshift_core.model import IncidentId, Sha256, StrictModel
 
 
 class Reason(StrEnum):
@@ -41,6 +41,10 @@ class Outcome(StrictModel):
     number: Annotated[int, Field(ge=0)]
     incident_id: IncidentId | None
     reason: Reason | None
+    # Of the bundle's manifest, which has the hashes of its files, and of the label. So
+    # a download can be checked, and a label can't be swapped for another one.
+    manifest_sha256: Sha256 | None = None
+    label_sha256: Sha256 | None = None
     detail: Annotated[str, Field(max_length=2000)] = ""
     minutes: Annotated[float, Field(ge=0)]
 
@@ -52,6 +56,9 @@ class Outcome(StrictModel):
     def _an_accepted_one_has_an_id(self) -> Self:
         if self.accepted != (self.incident_id is not None):
             raise ValueError("an accepted incident, and no other, has an ID")
+        hashes = {self.manifest_sha256 is not None, self.label_sha256 is not None}
+        if hashes != {self.accepted}:
+            raise ValueError("an accepted incident, and no other, has hashes")
         return self
 
 
