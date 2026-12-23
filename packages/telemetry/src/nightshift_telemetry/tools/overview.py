@@ -23,11 +23,13 @@ from nightshift_telemetry.tools.incident import (
     tidy,
 )
 
-# LAB-06 sets these objectives. The alert repeats the target that applied.
+# From lab/deploy/objectives.yaml. The alert repeats the target that applied.
 OBJECTIVES = {
     Objective.CHECKOUT_SUCCESS: "Successful checkouts in percent, at least 99",
     Objective.GATEWAY_P95_LATENCY: "95th percentile latency of the gateway in ms,"
     " at most 500",
+    Objective.ORDER_NOTIFICATION: "Placed orders whose notification went out within"
+    " 30 seconds, in percent, at least 99",
 }
 
 
