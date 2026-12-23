@@ -108,22 +108,26 @@ class Journal:
 
     def step[S: StrictModel](self, kind: type[S], do: Callable[[], S]) -> S:
         """Return the saved step, or do it now and save it."""
+        result: S
         if self.replaying:
             record = self._saved[self._next]
-            if not isinstance(record.step, kind):
+            saved = record.step
+            if not isinstance(saved, kind):
                 raise StoreError(
-                    f"step {record.index} of {self._run_id} is {record.step.kind},"
+                    f"step {record.index} of {self._run_id} is {saved.kind},"
                     " which doesn't fit. Was it started by another version?"
                 )
-            step = record.step
+            result = saved
         else:
-            step = do()
+            result = do()
             elapsed = self._before + self._clock() - self._started
-            record = Record(index=self._next, elapsed=elapsed, step=cast("Step", step))
+            record = Record(
+                index=self._next, elapsed=elapsed, step=cast("Step", result)
+            )
             self._store.append(self._run_id, record)
         self._next += 1
         self.elapsed = record.elapsed
-        return step
+        return result
 
 
 def _checked(run_id: str) -> str:
