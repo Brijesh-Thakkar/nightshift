@@ -15,7 +15,9 @@ CHECK = [
     "ruff format --check .",
     "mypy",
     "lint-imports",
-    "pytest",
+    "coverage run -m pytest",
+    "coverage report --include='packages/core/*' --fail-under=85",
+    "coverage report --include='packages/telemetry/*' --fail-under=85",
     "scripts/npm run lint",
     "scripts/npm run format:check",
     "scripts/npm run types",
@@ -76,6 +78,13 @@ def test_tofu_checks_never_touch_real_state() -> None:
     for word in ("plan", "apply", "-backend=true", "import"):
         assert f" {word}" not in commands
     assert "-lockfile=readonly" in commands
+
+
+def test_eval_commands_never_open_the_test_split() -> None:
+    commands = plan("eval-baselines") + plan("eval-report")
+    assert "nightshift_evals run --split dev" in commands
+    assert "nightshift_evals report" in commands
+    assert "--allow-test-split" not in (ROOT / "Makefile").read_text(encoding="utf-8")
 
 
 def test_openapi_also_updates_the_typescript_types() -> None:

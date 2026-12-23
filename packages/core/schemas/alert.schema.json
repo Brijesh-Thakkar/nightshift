@@ -1,0 +1,88 @@
+{
+  "$defs": {
+    "ComponentId": {
+      "enum": [
+        "gateway",
+        "catalog",
+        "cart",
+        "checkout",
+        "inventory",
+        "payment",
+        "notifier",
+        "postgres",
+        "redis",
+        "payment-provider"
+      ],
+      "title": "ComponentId",
+      "type": "string"
+    },
+    "IncidentId": {
+      "pattern": "^inc_[a-z0-9]{4,32}$",
+      "type": "string"
+    },
+    "Objective": {
+      "description": "The service-level objectives from LAB-06.",
+      "enum": [
+        "checkout_success",
+        "gateway_p95_latency"
+      ],
+      "title": "Objective",
+      "type": "string"
+    },
+    "SchemaVersion": {
+      "const": "1.0",
+      "type": "string"
+    },
+    "Text": {
+      "maxLength": 400,
+      "minLength": 1,
+      "type": "string"
+    },
+    "UtcTime": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`observed` and `target` are in percent for success, and in ms for latency.",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/SchemaVersion"
+    },
+    "incident_id": {
+      "$ref": "#/$defs/IncidentId"
+    },
+    "objective": {
+      "$ref": "#/$defs/Objective"
+    },
+    "service": {
+      "$ref": "#/$defs/ComponentId"
+    },
+    "fired_at": {
+      "$ref": "#/$defs/UtcTime"
+    },
+    "observed": {
+      "title": "Observed",
+      "type": "number"
+    },
+    "target": {
+      "title": "Target",
+      "type": "number"
+    },
+    "summary": {
+      "$ref": "#/$defs/Text"
+    }
+  },
+  "required": [
+    "schema_version",
+    "incident_id",
+    "objective",
+    "service",
+    "fired_at",
+    "observed",
+    "target",
+    "summary"
+  ],
+  "title": "Alert",
+  "type": "object"
+}

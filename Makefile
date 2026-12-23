@@ -66,7 +66,9 @@ imports: require-uv
 
 .PHONY: test
 test: require-uv build
-	$(RUN) pytest
+	$(RUN) coverage run -m pytest
+	$(RUN) coverage report --include='packages/core/*' --fail-under=85
+	$(RUN) coverage report --include='packages/telemetry/*' --fail-under=85
 	$(NPM) run test --workspaces
 
 .PHONY: fmt-check
@@ -122,6 +124,21 @@ scan: secrets workflows vulns
 openapi: require-uv
 	$(RUN) python scripts/export_openapi.py
 	$(NPM) run generate --workspace apps/web
+
+.PHONY: schemas
+schemas: require-uv
+	$(RUN) python scripts/export_schemas.py
+
+# The incidents come from bundles/, which git ignores. The test split needs a flag that
+# is left out here on purpose. See docs/adr/0007-evaluation.md.
+SPLIT ?= dev
+.PHONY: eval-baselines
+eval-baselines: require-uv
+	$(RUN) python -m nightshift_evals run --split $(SPLIT)
+
+.PHONY: eval-report
+eval-report: require-uv
+	@$(RUN) python -m nightshift_evals report
 
 .PHONY: dev-api
 dev-api: require-uv

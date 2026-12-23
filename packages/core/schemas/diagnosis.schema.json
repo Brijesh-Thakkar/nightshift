@@ -1,0 +1,318 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ActionName"
+        },
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ArgumentValue"
+          },
+          "maxProperties": 6,
+          "propertyNames": {
+            "$ref": "#/$defs/ArgumentName"
+          },
+          "title": "Args",
+          "type": "object"
+        }
+      },
+      "required": [
+        "action",
+        "args"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "ActionName": {
+      "enum": [
+        "rollback_deployment",
+        "restart_deployment",
+        "scale_deployment",
+        "raise_resource_limit",
+        "revert_config",
+        "set_feature_flag",
+        "create_approved_index",
+        "end_long_transactions",
+        "quarantine_message",
+        "escalate"
+      ],
+      "title": "ActionName",
+      "type": "string"
+    },
+    "ArgumentName": {
+      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+      "type": "string"
+    },
+    "ArgumentValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "maxLength": 400,
+          "type": "string"
+        }
+      ]
+    },
+    "ComponentId": {
+      "enum": [
+        "gateway",
+        "catalog",
+        "cart",
+        "checkout",
+        "inventory",
+        "payment",
+        "notifier",
+        "postgres",
+        "redis",
+        "payment-provider"
+      ],
+      "title": "ComponentId",
+      "type": "string"
+    },
+    "ComponentKind": {
+      "description": "What an answer says is broken. A service can fail because of its config.",
+      "enum": [
+        "service",
+        "database",
+        "cache",
+        "queue",
+        "network",
+        "config",
+        "external"
+      ],
+      "title": "ComponentKind",
+      "type": "string"
+    },
+    "EvidenceId": {
+      "pattern": "^ev_[0-9]{3,6}$",
+      "type": "string"
+    },
+    "FaultCategory": {
+      "description": "Broad on purpose: a finer list would show which types are held out.",
+      "enum": [
+        "resource",
+        "network",
+        "config",
+        "release",
+        "data",
+        "kubernetes",
+        "external",
+        "other"
+      ],
+      "title": "FaultCategory",
+      "type": "string"
+    },
+    "PropagationEdge": {
+      "additionalProperties": false,
+      "description": "The problem spread from `source` to `target`. Every edge needs evidence.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/ComponentId"
+        },
+        "to": {
+          "$ref": "#/$defs/ComponentId"
+        },
+        "relation": {
+          "$ref": "#/$defs/Relation"
+        },
+        "evidence_ids": {
+          "$ref": "#/$defs/nightshift_core__diagnosis__EvidenceIds__2"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "relation",
+        "evidence_ids"
+      ],
+      "title": "PropagationEdge",
+      "type": "object"
+    },
+    "RejectedHypothesis": {
+      "additionalProperties": false,
+      "properties": {
+        "component_id": {
+          "$ref": "#/$defs/ComponentId"
+        },
+        "reason": {
+          "$ref": "#/$defs/Text"
+        },
+        "evidence_ids": {
+          "$ref": "#/$defs/nightshift_core__diagnosis__EvidenceIds__1"
+        }
+      },
+      "required": [
+        "component_id",
+        "reason",
+        "evidence_ids"
+      ],
+      "title": "RejectedHypothesis",
+      "type": "object"
+    },
+    "Relation": {
+      "enum": [
+        "calls",
+        "reads",
+        "writes",
+        "consumes",
+        "runs_on",
+        "configured_by"
+      ],
+      "title": "Relation",
+      "type": "string"
+    },
+    "RootCause": {
+      "additionalProperties": false,
+      "properties": {
+        "rank": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "component_id": {
+          "$ref": "#/$defs/ComponentId"
+        },
+        "component_kind": {
+          "$ref": "#/$defs/ComponentKind"
+        },
+        "fault_type": {
+          "$ref": "#/$defs/FaultCategory"
+        },
+        "mechanism": {
+          "$ref": "#/$defs/Text"
+        },
+        "onset": {
+          "$ref": "#/$defs/UtcTime"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence_ids": {
+          "$ref": "#/$defs/nightshift_core__diagnosis__EvidenceIds__1"
+        }
+      },
+      "required": [
+        "rank",
+        "component_id",
+        "component_kind",
+        "fault_type",
+        "mechanism",
+        "onset",
+        "confidence",
+        "evidence_ids"
+      ],
+      "title": "RootCause",
+      "type": "object"
+    },
+    "SchemaVersion": {
+      "const": "1.0",
+      "type": "string"
+    },
+    "Text": {
+      "maxLength": 400,
+      "minLength": 1,
+      "type": "string"
+    },
+    "UtcTime": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "Verdict": {
+      "enum": [
+        "fault",
+        "no_fault",
+        "insufficient_evidence"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "nightshift_core__diagnosis__EvidenceIds__1": {
+      "items": {
+        "$ref": "#/$defs/EvidenceId"
+      },
+      "maxItems": 20,
+      "type": "array"
+    },
+    "nightshift_core__diagnosis__EvidenceIds__2": {
+      "items": {
+        "$ref": "#/$defs/EvidenceId"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/SchemaVersion"
+    },
+    "verdict": {
+      "$ref": "#/$defs/Verdict"
+    },
+    "root_causes": {
+      "items": {
+        "$ref": "#/$defs/RootCause"
+      },
+      "maxItems": 5,
+      "title": "Root Causes",
+      "type": "array"
+    },
+    "propagation": {
+      "items": {
+        "$ref": "#/$defs/PropagationEdge"
+      },
+      "maxItems": 20,
+      "title": "Propagation",
+      "type": "array"
+    },
+    "rejected_hypotheses": {
+      "items": {
+        "$ref": "#/$defs/RejectedHypothesis"
+      },
+      "maxItems": 10,
+      "title": "Rejected Hypotheses",
+      "type": "array"
+    },
+    "proposed_actions": {
+      "items": {
+        "$ref": "#/$defs/Action"
+      },
+      "maxItems": 5,
+      "title": "Proposed Actions",
+      "type": "array"
+    },
+    "unknowns": {
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "maxItems": 10,
+      "title": "Unknowns",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "verdict",
+    "root_causes",
+    "propagation",
+    "rejected_hypotheses",
+    "proposed_actions",
+    "unknowns"
+  ],
+  "title": "Diagnosis",
+  "type": "object"
+}

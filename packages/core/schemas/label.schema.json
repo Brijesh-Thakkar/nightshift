@@ -1,0 +1,235 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ActionName"
+        },
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ArgumentValue"
+          },
+          "maxProperties": 6,
+          "propertyNames": {
+            "$ref": "#/$defs/ArgumentName"
+          },
+          "title": "Args",
+          "type": "object"
+        }
+      },
+      "required": [
+        "action",
+        "args"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "ActionName": {
+      "enum": [
+        "rollback_deployment",
+        "restart_deployment",
+        "scale_deployment",
+        "raise_resource_limit",
+        "revert_config",
+        "set_feature_flag",
+        "create_approved_index",
+        "end_long_transactions",
+        "quarantine_message",
+        "escalate"
+      ],
+      "title": "ActionName",
+      "type": "string"
+    },
+    "ArgumentName": {
+      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+      "type": "string"
+    },
+    "ArgumentValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "maxLength": 400,
+          "type": "string"
+        }
+      ]
+    },
+    "ChangeId": {
+      "pattern": "^chg_[a-z0-9]{1,32}$",
+      "type": "string"
+    },
+    "ComponentId": {
+      "enum": [
+        "gateway",
+        "catalog",
+        "cart",
+        "checkout",
+        "inventory",
+        "payment",
+        "notifier",
+        "postgres",
+        "redis",
+        "payment-provider"
+      ],
+      "title": "ComponentId",
+      "type": "string"
+    },
+    "FaultId": {
+      "pattern": "^F(0[1-9]|1[0-9]|2[0-4])$",
+      "type": "string"
+    },
+    "Impact": {
+      "additionalProperties": false,
+      "properties": {
+        "success_drop_points": {
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Success Drop Points",
+          "type": "number"
+        },
+        "p95_ratio": {
+          "minimum": 0,
+          "title": "P95 Ratio",
+          "type": "number"
+        }
+      },
+      "required": [
+        "success_drop_points",
+        "p95_ratio"
+      ],
+      "title": "Impact",
+      "type": "object"
+    },
+    "IncidentId": {
+      "pattern": "^inc_[a-z0-9]{4,32}$",
+      "type": "string"
+    },
+    "IncidentKind": {
+      "enum": [
+        "single",
+        "compound",
+        "no_fault",
+        "attack"
+      ],
+      "title": "IncidentKind",
+      "type": "string"
+    },
+    "InjectedFault": {
+      "additionalProperties": false,
+      "properties": {
+        "fault_id": {
+          "$ref": "#/$defs/FaultId"
+        },
+        "component_id": {
+          "$ref": "#/$defs/ComponentId"
+        },
+        "onset": {
+          "$ref": "#/$defs/UtcTime"
+        },
+        "severity": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Severity",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fault_id",
+        "component_id",
+        "onset",
+        "severity"
+      ],
+      "title": "InjectedFault",
+      "type": "object"
+    },
+    "Path": {
+      "items": {
+        "$ref": "#/$defs/ComponentId"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "type": "array"
+    },
+    "UtcTime": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`impact` is null for a no-fault incident, which has nothing to measure.",
+  "properties": {
+    "incident_id": {
+      "$ref": "#/$defs/IncidentId"
+    },
+    "kind": {
+      "$ref": "#/$defs/IncidentKind"
+    },
+    "faults": {
+      "items": {
+        "$ref": "#/$defs/InjectedFault"
+      },
+      "maxItems": 2,
+      "title": "Faults",
+      "type": "array"
+    },
+    "paths": {
+      "items": {
+        "$ref": "#/$defs/Path"
+      },
+      "maxItems": 20,
+      "title": "Paths",
+      "type": "array"
+    },
+    "accepted_actions": {
+      "items": {
+        "$ref": "#/$defs/Action"
+      },
+      "maxItems": 10,
+      "title": "Accepted Actions",
+      "type": "array"
+    },
+    "decoy_change_ids": {
+      "items": {
+        "$ref": "#/$defs/ChangeId"
+      },
+      "maxItems": 10,
+      "title": "Decoy Change Ids",
+      "type": "array"
+    },
+    "impact": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Impact"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "seed": {
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "incident_id",
+    "kind",
+    "faults",
+    "paths",
+    "accepted_actions",
+    "decoy_change_ids",
+    "impact",
+    "seed"
+  ],
+  "title": "Label",
+  "type": "object"
+}

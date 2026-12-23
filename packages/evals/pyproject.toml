@@ -7,6 +7,7 @@ dependencies = [
   "nightshift-core",
   "nightshift-telemetry",
   "nightshift-agent",
+  "numpy>=2.5.5",
 ]
 
 [build-system]

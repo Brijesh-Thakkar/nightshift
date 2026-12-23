@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Telemetry backends, read-only tools and the sanitizer."
 requires-python = "==3.15.*"
 dependencies = [
+  "duckdb>=2.0.1",
   "nightshift-core",
 ]
 
