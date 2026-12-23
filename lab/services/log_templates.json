@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "fields": {
+    "attempt": "trusted",
+    "cart_id": "untrusted",
+    "config_digest": "trusted",
+    "count": "trusted",
+    "delivery_note": "untrusted",
+    "dependency": "trusted",
+    "duration_ms": "trusted",
+    "error_type": "trusted",
+    "flag": "trusted",
+    "logger": "trusted",
+    "message_id": "trusted",
+    "method": "trusted",
+    "new_value": "trusted",
+    "old_value": "trusted",
+    "order_id": "trusted",
+    "product_id": "untrusted",
+    "reason": "trusted",
+    "retry_in_ms": "trusted",
+    "route": "trusted",
+    "search_text": "untrusted",
+    "status": "trusted",
+    "total_minor": "trusted",
+    "user_agent": "untrusted"
+  },
+  "templates": [
+    {
+      "event": "background_task_ended",
+      "message": "A background task ended, so the service will stop.",
+      "severity": "error",
+      "modules": [
+        "runtime"
+      ],
+      "fields": [
+        "error_type"
+      ]
+    },
+    {
+      "event": "database_failed",
+      "message": "The database could not be used.",
+      "severity": "error",
+      "modules": [
+        "database"
+      ],
+      "fields": [
+        "error_type"
+      ]
+    },
+    {
+      "event": "event_failed",
+      "message": "An event could not be handled and will be tried again.",
+      "severity": "error",
+      "modules": [
+        "services.notifier"
+      ],
+      "fields": [
+        "attempt",
+        "error_type",
+        "message_id",
+        "retry_in_ms"
+      ]
+    },
+    {
+      "event": "event_missing",
+      "message": "An event was removed before it was handled.",
+      "severity": "warning",
+      "modules": [
+        "services.notifier"
+      ],
+      "fields": [
+        "message_id"
+      ]
+    },
+    {
+      "event": "flag_changed",
+      "message": "A feature flag changed.",
+      "severity": "info",
+      "modules": [
+        "flags"
+      ],
+      "fields": [
+        "flag",
+        "new_value",
+        "old_value"
+      ]
+    },
+    {
+      "event": "flags_unreadable",
+      "message": "The feature flags could not be read.",
+      "severity": "error",
+      "modules": [
+        "flags"
+      ],
+      "fields": []
+    },
+    {
+      "event": "library_error",
+      "message": "A library reported an error.",
+      "severity": "error",
+      "modules": [
+        "logs"
+      ],
+      "fields": [
+        "error_type",
+        "logger"
+      ]
+    },
+    {
+      "event": "library_warning",
+      "message": "A library reported a warning.",
+      "severity": "warning",
+      "modules": [
+        "logs"
+      ],
+      "fields": [
+        "error_type",
+        "logger"
+      ]
+    },
+    {
+      "event": "not_ready",
+      "message": "The service is not ready.",
+      "severity": "warning",
+      "modules": [
+        "runtime"
+      ],
+      "fields": [
+        "dependency",
+        "error_type"
+      ]
+    },
+    {
+      "event": "notification_sent",
+      "message": "Notification sent.",
+      "severity": "info",
+      "modules": [
+        "services.notifier"
+      ],
+      "fields": [
+        "order_id"
+      ]
+    },
+    {
+      "event": "order_not_placed",
+      "message": "An order was not placed.",
+      "severity": "warning",
+      "modules": [
+        "services.checkout"
+      ],
+      "fields": [
+        "order_id",
+        "reason"
+      ]
+    },
+    {
+      "event": "order_placed",
+      "message": "Order placed.",
+      "severity": "info",
+      "modules": [
+        "services.checkout"
+      ],
+      "fields": [
+        "delivery_note",
+        "order_id",
+        "total_minor"
+      ]
+    },
+    {
+      "event": "payment_declined",
+      "message": "The provider declined a payment.",
+      "severity": "info",
+      "modules": [
+        "services.payment"
+      ],
+      "fields": [
+        "order_id"
+      ]
+    },
+    {
+      "event": "payment_queued",
+      "message": "A payment was queued.",
+      "severity": "info",
+      "modules": [
+        "services.payment"
+      ],
+      "fields": [
+        "order_id",
+        "total_minor"
+      ]
+    },
+    {
+      "event": "redis_failed",
+      "message": "Redis could not be used.",
+      "severity": "error",
+      "modules": [
+        "redis_store"
+      ],
+      "fields": [
+        "error_type"
+      ]
+    },
+    {
+      "event": "request_handled",
+      "message": "Request handled.",
+      "severity": "info",
+      "modules": [
+        "web"
+      ],
+      "fields": [
+        "duration_ms",
+        "method",
+        "route",
+        "status",
+        "user_agent"
+      ]
+    },
+    {
+      "event": "reservations_expired",
+      "message": "Unfinished reservations expired.",
+      "severity": "warning",
+      "modules": [
+        "services.inventory"
+      ],
+      "fields": [
+        "count"
+      ]
+    },
+    {
+      "event": "search_performed",
+      "message": "Search performed.",
+      "severity": "info",
+      "modules": [
+        "services.catalog"
+      ],
+      "fields": [
+        "count",
+        "search_text"
+      ]
+    },
+    {
+      "event": "service_started",
+      "message": "The service started.",
+      "severity": "info",
+      "modules": [
+        "runtime"
+      ],
+      "fields": [
+        "config_digest"
+      ]
+    },
+    {
+      "event": "service_stopped",
+      "message": "The service stopped.",
+      "severity": "info",
+      "modules": [
+        "runtime"
+      ],
+      "fields": []
+    },
+    {
+      "event": "stock_release_failed",
+      "message": "Reserved stock could not be released.",
+      "severity": "error",
+      "modules": [
+        "services.checkout"
+      ],
+      "fields": [
+        "order_id"
+      ]
+    },
+    {
+      "event": "stock_released",
+      "message": "Stock released.",
+      "severity": "info",
+      "modules": [
+        "services.inventory"
+      ],
+      "fields": [
+        "order_id"
+      ]
+    },
+    {
+      "event": "unhandled_error",
+      "message": "A request failed with an unexpected error.",
+      "severity": "error",
+      "modules": [
+        "web"
+      ],
+      "fields": [
+        "error_type"
+      ]
+    },
+    {
+      "event": "upstream_failed",
+      "message": "A call to another service failed.",
+      "severity": "warning",
+      "modules": [
+        "upstream"
+      ],
+      "fields": [
+        "dependency",
+        "error_type",
+        "route",
+        "status"
+      ]
+    }
+  ]
+}
