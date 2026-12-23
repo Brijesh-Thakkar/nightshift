@@ -59,6 +59,8 @@ EXPORT_TIMEOUT_S = 3
 DURATION_BUCKETS = (
     0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 10.0,
 )  # fmt: skip
+# 30 is a boundary, because customers should hear about an order within 30 seconds.
+DELIVERY_BUCKETS = (0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0)
 SEVERITIES = {
     "INFO": SeverityNumber.INFO,
     "WARNING": SeverityNumber.WARN,
@@ -273,6 +275,12 @@ class Metrics:
         )
         self.events = meter.create_counter(
             "messaging.events", description="Order events handled, by result."
+        )
+        self.delivery = meter.create_histogram(
+            "messaging.delivery.duration",
+            unit="s",
+            description="From sending an order event until it was handled.",
+            explicit_bucket_boundaries_advisory=DELIVERY_BUCKETS,
         )
         self.gauge(
             "process.memory.usage", "By", "Resident memory.", lambda: [

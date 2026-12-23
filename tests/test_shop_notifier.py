@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ from nightshift_shop.services.notifier import (
     NotifierSettings,
     create_app,
 )
+from nightshift_shop.telemetry import DELIVERY_BUCKETS
 
 
 def service(shop: ShopTest, **more: float) -> ServiceClient:
@@ -205,3 +207,26 @@ def test_its_trace_links_to_the_order(shop: ShopTest) -> None:
     assert span.context is not None
     [line] = shop.events("notification_sent")
     assert line["trace_id"] == f"{span.context.trace_id:032x}"
+
+
+def test_measures_the_time_since_the_event_was_sent(shop: ShopTest) -> None:
+    async def send_old() -> None:
+        minute_ago = round((time.time() - 60) * 1000)
+        [order] = ids(1)
+        await shop.redis().xadd(STREAM, event(order), id=f"{minute_ago}-0")
+
+    asyncio.run(send_old())
+    with service(shop) as client:
+        client.run(send(shop, event(ids(1)[0])))
+        client.run(asyncio.sleep(0.2))
+    assert points(shop.reader, "messaging.delivery.duration") == [({}, 2)]
+    # The objective counts what arrived within 30 seconds, so that must be a boundary.
+    late = [bound for bound in DELIVERY_BUCKETS if bound > 30]
+    assert 30 in DELIVERY_BUCKETS and late
+
+
+def test_an_event_that_fails_has_no_delivery_time(shop: ShopTest) -> None:
+    with service(shop) as client:
+        client.run(send(shop, {"payload": "{"}))
+        client.run(asyncio.sleep(0.1))
+    assert points(shop.reader, "messaging.delivery.duration") == []
