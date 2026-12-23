@@ -10,7 +10,7 @@ BOOTSTRAP = ROOT / "scripts" / "bootstrap.sh"
 SCAN_IMAGE = ROOT / "scripts" / "scan_image.sh"
 PRE_COMMIT = ROOT / ".githooks" / "pre-commit"
 
-DOWNLOADED_TOOLS = {"UV", "GITLEAKS", "ACTIONLINT", "OSV_SCANNER", "TOFU"}
+DOWNLOADED_TOOLS = {"UV", "GITLEAKS", "ACTIONLINT", "OSV_SCANNER", "TOFU", "KIND"}
 
 SHELL = r"(?:sudo\s+)?(?:/\S+/)?(?:env\s+)?(?:ba|da|z|k)?sh\b"
 DOWNLOAD_INTO_SHELL = re.compile(
@@ -36,6 +36,15 @@ class BootstrapTest(unittest.TestCase):
         hashes = re.findall(r'^(\w+)_SHA256="[0-9a-f]{64}"$', code, re.MULTILINE)
         self.assertEqual(set(urls), DOWNLOADED_TOOLS)
         self.assertEqual(set(hashes), DOWNLOADED_TOOLS)
+
+    def test_the_lab_gets_only_its_own_tools(self) -> None:
+        """The lab workflow has six minutes, so it must not install the scanners."""
+        code = script_code(BOOTSTRAP)
+        self.assertRegex(code, r"(?m)^if ! wanted lab; then\n  :\nelif has_version \"\$KIND")
+        for tool in ("GITLEAKS", "ACTIONLINT", "OSV_SCANNER", "TOFU"):
+            self.assertRegex(
+                code, rf"(?m)^if ! wanted dev; then\n  :\nelif has_version \"\${tool}"
+            )
 
     def test_the_image_scanner_has_a_sha256(self) -> None:
         code = script_code(SCAN_IMAGE)
