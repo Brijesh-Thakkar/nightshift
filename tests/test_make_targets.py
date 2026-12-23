@@ -18,6 +18,8 @@ CHECK = [
     "coverage run -m pytest",
     "coverage report --include='packages/core/*' --fail-under=85",
     "coverage report --include='packages/telemetry/*' --fail-under=85",
+    "nightshift_telemetry/redaction.py,packages/telemetry/src/nightshift_telemetry/"
+    "schema.py' --fail-under=100",
     "scripts/npm run lint",
     "scripts/npm run format:check",
     "scripts/npm run types",

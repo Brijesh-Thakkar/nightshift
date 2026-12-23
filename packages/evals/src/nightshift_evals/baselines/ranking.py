@@ -5,7 +5,8 @@ from datetime import UTC, datetime
 
 from nightshift_core.components import ComponentId, kind_of
 from nightshift_core.diagnosis import Diagnosis, FaultCategory, RootCause, Verdict
-from nightshift_evals.baselines.onset import Onset
+from nightshift_telemetry.onset import Onset
+from nightshift_telemetry.ranking import rank_scores
 
 TOP = 3  # AC@3 looks no further.
 
@@ -23,11 +24,7 @@ def to_diagnosis(
     A baseline knows no fault type, path or evidence, and the answer claims none.
     `confidence` is the share of the total score. It is not a probability.
     """
-    order = list(ComponentId)
-    ranked = sorted(
-        (component for component, score in scores.items() if score > 0),
-        key=lambda component: (-scores[component], order.index(component)),
-    )
+    ranked = [component for component, _ in rank_scores(scores)]
     whole = sum(scores[component] for component in ranked)
     unknowns = list(notes)
     if not onset.found:

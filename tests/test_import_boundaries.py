@@ -57,6 +57,16 @@ def linter_config() -> dict[str, Any]:
     return config
 
 
+def raw_values_contract(contracts: list[dict[str, Any]]) -> dict[str, Any]:
+    """The one contract about a single module, and not about whole packages."""
+    [found] = [
+        contract
+        for contract in contracts
+        if contract["forbidden_modules"] == ["nightshift_telemetry.operator_view"]
+    ]
+    return found
+
+
 class PackageTest(unittest.TestCase):
     def test_declared_dependencies_match_the_table(self) -> None:
         for package in PACKAGES:
@@ -83,14 +93,22 @@ class ImportLinterConfigTest(unittest.TestCase):
 
     def test_every_unlisted_import_is_forbidden(self) -> None:
         forbidden: dict[str, set[str]] = {module: set() for module in MODULES}
-        for contract in linter_config()["contracts"]:
-            if contract["type"] == "forbidden":
+        contracts = linter_config()["contracts"]
+        for contract in contracts:
+            if contract["type"] == "forbidden" and contract is not raw_values_contract(
+                contracts
+            ):
                 for source in contract["source_modules"]:
                     forbidden[source].update(contract["forbidden_modules"])
         for package in PACKAGES:
             with self.subTest(module=package.module):
                 expected = MODULES - package.may_import - {package.module}
                 self.assertEqual(forbidden[package.module], expected)
+
+    def test_agent_cannot_reach_raw_values(self) -> None:
+        contract = raw_values_contract(linter_config()["contracts"])
+        self.assertEqual(contract["type"], "forbidden")
+        self.assertCountEqual(contract["source_modules"], [AGENT, "nightshift_worker"])
 
     def test_contracts_have_no_exceptions(self) -> None:
         for contract in linter_config()["contracts"]:

@@ -1,4 +1,6 @@
-"""Write lab/services/log_templates.json from the shop's source (PRD section 6.5).
+"""Write log_templates.json from the shop's source (PRD section 6.5).
+
+The sanitizer runs where lab/ doesn't exist, so it gets its own copy.
 
 The list is read from the syntax tree, so no service has to run. A log call that isn't
 fully constant stops the export, because its text could carry a client's input.
@@ -17,6 +19,7 @@ from nightshift_shop.logs import FIELDS
 SHOP = ROOT / "lab" / "services"
 SOURCE = SHOP / "src" / "nightshift_shop"
 OUTPUT = SHOP / "log_templates.json"
+AGENT_COPY = ROOT / "packages/telemetry/src/nightshift_telemetry/log_templates.json"
 LOG_METHODS = frozenset(
     {"debug", "info", "warning", "warn", "error", "critical", "exception", "log"}
 )
@@ -104,7 +107,9 @@ def render(catalogue: Catalogue) -> str:
 
 
 def main() -> None:
-    OUTPUT.write_text(render(collect(SOURCE)), encoding="utf-8")
+    text = render(collect(SOURCE))
+    for path in (OUTPUT, AGENT_COPY):
+        path.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

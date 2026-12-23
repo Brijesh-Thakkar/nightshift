@@ -6,6 +6,8 @@ requires-python = "==3.15.*"
 dependencies = [
   "duckdb>=2.0.1",
   "nightshift-core",
+  "numpy>=2.5.5",
+  "pyyaml>=6.0.5",
 ]
 
 [build-system]
