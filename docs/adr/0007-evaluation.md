@@ -32,7 +32,7 @@ No incident has been recorded yet. Everything here was built and tested with sma
 
 ## The baselines
 
-- Both estimate the onset with one simple rule (`baselines/onset.py`), because they get the alert time only. BARO uses Bayesian change point detection, so **B2 is RobustScorer and not all of BARO**. PRD section 8.2 plans a run of the original for the external check.
+- Both estimate the onset with one simple rule (`nightshift_telemetry/onset.py`), because they get the alert time only. BARO uses Bayesian change point detection, so **B2 is RobustScorer and not all of BARO**. PRD section 8.2 plans a run of the original for the external check.
 - The SimpleRCA paper gives no exact thresholds. Ours were chosen before any data existed. They may only be tuned on dev.
 - Neither knows a fault type or a path. Their fault type accuracy is 0. Their ungrounded rate is near 1, except where the alerting service is itself the root.
 - Their exact match is always 0, because they know no fault type and list three candidates for AC@3. That says nothing about the methods.

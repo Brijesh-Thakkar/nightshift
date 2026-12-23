@@ -11,7 +11,7 @@ https://arxiv.org/abs/2510.04711. The paper describes three kinds of alert:
 The paper gives no exact values, no windows and no way to break ties. These are our
 choices. They were set before any incident existed, and may only be changed on dev:
 
-- Normal is everything before the estimated onset (see onset.py).
+- Normal is everything before the estimated onset (see nightshift_telemetry/onset.py).
 - A metric's current value is its last sample at or before the alert, at most 60 s
   old. The threshold is mean + 3 standard deviations. Each series gives at most one
   alert, and only a rise counts, as in the paper.
@@ -27,15 +27,15 @@ import numpy as np
 
 from nightshift_core.components import ComponentId
 from nightshift_core.diagnosis import Diagnosis, Verdict
-from nightshift_evals.baselines.onset import (
+from nightshift_evals.baselines.ranking import to_diagnosis
+from nightshift_telemetry.backend import MetricSeries
+from nightshift_telemetry.bundle import Bundle
+from nightshift_telemetry.onset import (
     MIN_NORMAL,
     Onset,
     estimate_onset,
     values_between,
 )
-from nightshift_evals.baselines.ranking import to_diagnosis
-from nightshift_telemetry.backend import MetricSeries
-from nightshift_telemetry.bundle import Bundle
 
 SIGMAS = 3
 MAX_AGE_SECONDS = 60

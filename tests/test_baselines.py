@@ -24,8 +24,8 @@ from bundle_builder import (
 from nightshift_core.components import ComponentId
 from nightshift_core.diagnosis import Diagnosis, FaultCategory, Verdict
 from nightshift_evals.baselines import BASELINES
-from nightshift_evals.baselines.onset import estimate_onset
 from nightshift_telemetry.bundle import Bundle, open_bundle
+from nightshift_telemetry.onset import estimate_onset
 
 SOURCES = Path(__file__).resolve().parent.parent / (
     "packages/evals/src/nightshift_evals/baselines"
@@ -111,9 +111,11 @@ def test_baselines_can_only_import_what_cannot_open_a_file() -> None:
         "nightshift_core.diagnosis",
         "nightshift_telemetry.backend",
         "nightshift_telemetry.bundle",
+        "nightshift_telemetry.onset",
+        "nightshift_telemetry.ranking",
     }
     files = sorted(SOURCES.glob("*.py"))
-    assert len(files) >= 4
+    assert len(files) >= 3
     for path in files:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
