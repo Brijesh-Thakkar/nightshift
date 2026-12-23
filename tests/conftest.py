@@ -6,6 +6,7 @@ import pytest
 from api_database import create_api_database, migrate
 from local_postgres import LocalPostgres, local_postgres
 from pydantic import SecretStr
+from shop_database import create_shop_database
 from shop_testing import ShopTest
 
 from nightshift_api.settings import Environment, Settings
@@ -52,3 +53,11 @@ def shop() -> Iterator[ShopTest]:
     test = ShopTest()
     yield test
     test.close()
+
+
+@pytest.fixture(scope="session")
+def shop_database(postgres: LocalPostgres) -> str:
+    """Return the name of a migrated and seeded database for the shop."""
+    name = "shop"
+    create_shop_database(postgres, name)
+    return name
