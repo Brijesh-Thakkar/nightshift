@@ -74,26 +74,21 @@ class Sanitizer:
 
         Also return whether the summary holds anything else, which is never shown.
         """
+        parts, hidden = read_settings(summary)
         found = []
-        hidden = False
-        for part in re.split(r"[;\n]", summary):
-            name, colon, values = part.strip().partition(": ")
-            old, arrow, new = values.partition(_ARROW)
-            if colon and arrow:
-                if name in SCHEMA.settings:
-                    shown = [
-                        self.value(Section.CHANGE_FIELDS, "value", value.strip())
-                        for value in (old, new)
-                    ]
-                else:
-                    shown = [self.placeholder("SETTING", v) for v in (old, new)]
-                    name = self.placeholder("SETTING", name)
-                found.append((name, shown[0], shown[1]))
-            elif part.strip():
+        for name, *values in parts:
+            if name in SCHEMA.settings:
+                old, new = (
+                    self.value(Section.CHANGE_FIELDS, "value", value)
+                    for value in values
+                )
+            else:
                 hidden = True
-        return tuple(found), hidden or any(
-            name not in SCHEMA.settings for name, _, _ in found
-        )
+                name, old, new = (
+                    self.placeholder("SETTING", text) for text in (name, *values)
+                )
+            found.append((name, old, new))
+        return tuple(found), hidden
 
     def placeholder(self, prefix: str, raw: str) -> str:
         if has_secret(raw):
@@ -120,3 +115,17 @@ class Sanitizer:
                     return value
         prefix = rule.placeholder or re.sub(r"[^A-Z]", "_", name.upper())
         return self.placeholder(prefix, raw)
+
+
+def read_settings(summary: str) -> tuple[list[tuple[str, str, str]], bool]:
+    """Split a raw summary into settings, and say whether anything else is left."""
+    found = []
+    rest = False
+    for part in re.split(r"[;\n]", summary):
+        name, colon, values = part.strip().partition(": ")
+        old, arrow, new = values.partition(_ARROW)
+        if colon and arrow:
+            found.append((name, old.strip(), new.strip()))
+        elif part.strip():
+            rest = True
+    return found, rest
