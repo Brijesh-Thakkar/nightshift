@@ -33,8 +33,12 @@ class InjectedFault(StrictModel):
 
 
 class Impact(StrictModel):
+    """The worst that held for a whole minute (LAB-12)."""
+
     success_drop_points: Annotated[float, Field(ge=-100, le=100)]
     p95_ratio: Annotated[float, Field(ge=0)]
+    # Orders without a notification in time. The PRD has no such objective.
+    notification_drop_points: Annotated[float, Field(ge=-100, le=100)] = 0
 
 
 class Label(StrictModel):
