@@ -199,14 +199,33 @@ operations:
 
 # Settings that a change may show, written as "pool_size: 4 -> 10" in its summary.
 settings:
+  - cache_jitter
+  - cache_ttl_s
+  - cart_ttl_s
+  - cart_url
+  - catalog_url
+  - checkout_timeout_s
+  - checkout_url
   - cpu_limit
+  - cpu_request
+  - credentials_version
+  - eviction_policy
+  - expiry_interval_s
+  - inventory_url
+  - max_body_bytes
   - memory_limit
   - payment_fallback
+  - payment_timeout_s
+  - payment_url
   - pool_size
   - pool_timeout_s
+  - provider_timeout_s
+  - provider_url
   - redis_timeout_s
+  - relay_interval_s
   - replicas
   - statement_timeout_ms
+  - target_port
   - upstream_attempts
   - upstream_timeout_s
   - version
