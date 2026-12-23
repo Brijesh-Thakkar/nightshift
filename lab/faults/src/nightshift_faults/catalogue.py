@@ -320,12 +320,18 @@ def _bad_credentials(target: ComponentId, severity: float, gradual: bool) -> Cau
 
 
 def _small_pool(target: ComponentId, severity: float, gradual: bool) -> Cause:
-    wait = f"{round(between(0.15, 0.03, severity), 3)}"
+    # One order in a second hardly ever meets another one at the pool. So the service's
+    # own loop asks more often too, and the two share the single connection. With the
+    # usual four connections the same wait and the same loop do no harm.
+    wait = f"{round(between(0.03, 0.01, severity), 3)}"
+    loop = {
+        CHECKOUT: "SHOP_RELAY_INTERVAL_S",
+        INVENTORY: "SHOP_EXPIRY_INTERVAL_S",
+    }[target]
+    values = {"SHOP_POOL_SIZE": "1", "SHOP_POOL_TIMEOUT_S": wait, loop: "0.02"}
     return Cause(
         "F10", target, severity,
-        levels=(
-            (SetValues(target, {"SHOP_POOL_SIZE": "1", "SHOP_POOL_TIMEOUT_S": wait}),),
-        ),
+        levels=((SetValues(target, values),),),
         fix=(Restore(target),),
         accepted=(_revert(target),),
         paths=ROUTES[target],
