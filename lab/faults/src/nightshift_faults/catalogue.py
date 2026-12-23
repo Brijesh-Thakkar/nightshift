@@ -182,8 +182,9 @@ def _low_cpu(target: ComponentId, severity: float, gradual: bool) -> Cause:
 
 
 def _growing_memory(target: ComponentId, severity: float, gradual: bool) -> Cause:
-    # The cart gets the fewest requests, so each one has to leave more behind.
-    kilobytes = whole(250, 500, severity) * (2 if target is CART else 1)
+    # About 90 MB are free. The catalog gets some nine requests a second, and the others
+    # one, so each request has to leave more behind there.
+    kilobytes = whole(130, 260, severity) * (1 if target is CATALOG else 8)
     return Cause(
         "F02", target, severity,
         levels=((Release(target, "recent-requests", kilobytes * 1024 // 32),),),
@@ -530,7 +531,7 @@ _TYPES = (
     FaultType("F01", "CPU limit set too low", (GATEWAY, CATALOG), _low_cpu),
     FaultType(
         "F02", "Memory grows until the container is killed",
-        (GATEWAY, CATALOG, CART), _growing_memory,
+        (CATALOG, CHECKOUT, INVENTORY, PAYMENT), _growing_memory,
     ),
     FaultType("F03", "Redis has too little memory", (REDIS,), _small_store),
     FaultType(
