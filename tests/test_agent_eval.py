@@ -17,12 +17,12 @@ from nightshift_agent.gateway.fake import answer
 from nightshift_agent.gateway.gateway import Gateway
 from nightshift_agent.gateway.messages import Ending, Reply, Request
 from nightshift_evals import __main__ as command
-from nightshift_evals.baselines.llm import SYSTEMS
 from nightshift_evals.protection import LOG
 from nightshift_evals.report import build_report
 from nightshift_evals.results import load_results
 from nightshift_evals.runs import Outcome
 from nightshift_evals.scoring import Metric
+from nightshift_evals.systems import SYSTEMS
 
 __all__ = ["repo"]
 

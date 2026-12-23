@@ -12,7 +12,7 @@ from nightshift_telemetry.toolbox import TOOLS
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = [
     ROOT / "packages/agent/src/nightshift_agent/prompts",
-    ROOT / "packages/evals/src/nightshift_evals/baselines/prompts",
+    ROOT / "packages/evals/src/nightshift_evals/prompts",
 ]
 FILES = sorted(path for folder in FOLDERS for path in folder.glob("*.md"))
 OWN = {"update_ledger", "submit_diagnosis", "submit_review", "get_triage", "get_claims"}

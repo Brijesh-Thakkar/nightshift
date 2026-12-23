@@ -1,6 +1,7 @@
 """B3, B4 and the ablations: what each system gets (PRD sections 8.3 and 8.5)."""
 
 import json
+from pathlib import Path
 
 import pytest
 from agent_script import (
@@ -14,12 +15,14 @@ from agent_script import (
     submit,
     tool_results,
 )
+from test_label_boundary import LABEL_MODULES, imported_names
 
 from nightshift_agent.loop import investigate
 from nightshift_agent.method import NIGHTSHIFT
 from nightshift_agent.steps import SecondRead, Stop, Verification
 from nightshift_agent.store import MemoryStore
-from nightshift_evals.baselines.llm import B3, B4, NO_CHECK, NO_HINT, SYSTEMS
+from nightshift_evals import systems
+from nightshift_evals.systems import B3, B4, NO_CHECK, NO_HINT, SYSTEMS
 from nightshift_telemetry.answer import estimate_tokens
 from nightshift_telemetry.toolbox import TOOLS
 
@@ -93,3 +96,9 @@ def test_b3_gets_a_summary_and_one_call() -> None:
 def test_the_summary_is_the_same_each_time() -> None:
     assert B3.opening is not None
     assert B3.opening.build(new_toolbox()) == B3.opening.build(new_toolbox())
+
+
+def test_the_systems_never_see_a_label() -> None:
+    """They live next to the scoring code, so the check by folder doesn't cover them."""
+    source = Path(systems.__file__).read_text(encoding="utf-8")
+    assert not imported_names(source) & LABEL_MODULES

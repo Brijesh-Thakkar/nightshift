@@ -18,7 +18,6 @@ from nightshift_evals.agent_runner import (
     run_system,
 )
 from nightshift_evals.baselines import BASELINES
-from nightshift_evals.baselines.llm import SYSTEMS
 from nightshift_evals.dataset import DatasetError, Split
 from nightshift_evals.protection import (
     FLAG,
@@ -30,6 +29,7 @@ from nightshift_evals.protection import (
 from nightshift_evals.report import ReportError, build_report
 from nightshift_evals.results import save_results
 from nightshift_evals.runner import run_baseline
+from nightshift_evals.systems import SYSTEMS
 from nightshift_telemetry.bundle import BundleError
 
 EXPECTED = (

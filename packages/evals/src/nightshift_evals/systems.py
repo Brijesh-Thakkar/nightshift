@@ -22,7 +22,7 @@ STORES = {ComponentId.POSTGRES, ComponentId.REDIS, ComponentId.PAYMENT_PROVIDER}
 
 
 def _prompt(name: str) -> str:
-    folder = files("nightshift_evals.baselines").joinpath("prompts")
+    folder = files("nightshift_evals").joinpath("prompts")
     return folder.joinpath(f"{name}.md").read_text("utf-8").strip()
 
 
