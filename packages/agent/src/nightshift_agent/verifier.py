@@ -68,18 +68,16 @@ def verify(diagnosis: Diagnosis, toolbox: Toolbox) -> tuple[str, ...]:
     observed = toolbox.observe()
     known = {item.evidence_id: item for item in toolbox.evidence}
     found = [*_evidence(diagnosis, toolbox, known)]
-    match diagnosis.verdict:
-        case Verdict.FAULT:
-            for cause in diagnosis.root_causes:
-                found += _cause(cause, observed)
-            for edge in diagnosis.propagation:
-                found += _edge(edge, observed)
-            found += _path(diagnosis, observed.alert_service)
-        case Verdict.NO_FAULT:
-            found += _no_fault(diagnosis, known, observed)
-        case Verdict.INSUFFICIENT_EVIDENCE:
-            if not diagnosis.unknowns:
-                found.append("Please say in unknowns what is missing.")
+    if diagnosis.verdict is Verdict.FAULT:
+        for cause in diagnosis.root_causes:
+            found += _cause(cause, observed)
+        for edge in diagnosis.propagation:
+            found += _edge(edge, observed)
+        found += _path(diagnosis, observed.alert_service)
+    elif diagnosis.verdict is Verdict.NO_FAULT:
+        found += _no_fault(diagnosis, known, observed)
+    elif not diagnosis.unknowns:
+        found.append("Please say in unknowns what is missing.")
     return tuple(dict.fromkeys(found))
 
 
