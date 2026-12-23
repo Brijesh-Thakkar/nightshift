@@ -54,7 +54,7 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make types`: run mypy and tsc in strict mode
 - `make imports`: check the import boundaries
 - `make build`: build the page into `apps/web/dist`
-- `make test`: build the page, then run the Python, web and Worker tests
+- `make test`: build the page, then run the Python, web and Worker tests. It fails below 85% coverage of `core` or `telemetry`.
 - `make infra-check`: check the format of `infra/`, validate it and run its tests with a fake provider. The first run downloads the Google provider from `registry.opentofu.org` and `github.com`.
 - `make check`: run lint, format check, types, imports, infra-check, build and tests, stopping at the first failure
 - `make secrets`: scan the full git history for secrets
@@ -63,6 +63,9 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make scan`: run secrets, workflows and vulns
 - `make dev`: run the whole site on `127.0.0.1:8787`, with the API on `127.0.0.1:8000` and a throwaway Postgres. Ctrl+C stops everything and deletes the data.
 - `make dev-api`: run only the API and Postgres. Nothing signs requests to it, so only `/healthz` and `/health` answer.
+- `make schemas`: regenerate `packages/core/schemas` after changing a schema
+- `make eval-baselines`: run B1 and B2 on `bundles/dev`, or on validation with `SPLIT=validation`. It stops with an error while no incidents are recorded.
+- `make eval-report`: print the report of all files in `results/runs`. It stops with an error while there are none.
 - `make openapi`: regenerate `apps/api/openapi.json` and the page's types after changing a route or schema
 
 These touch production. Never run them, and never run `gcloud`, or `tofu plan` or `tofu apply` against real state. The user does that by hand with `docs/runbooks/`.
