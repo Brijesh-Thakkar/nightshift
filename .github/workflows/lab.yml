@@ -27,18 +27,33 @@ jobs:
       - name: Start the clock
         run: echo "LAB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - name: Check out the code
+        id: code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install the lab's tools
         run: make bootstrap-lab
       - name: Start the cluster, the shop, the telemetry and the load
+        id: start
         run: make lab-up
       - name: Smoke test
         run: make lab-smoke
+      # The next steps also run after a failure, so that one run shows every problem. The
+      # job still fails.
       - name: Test the alerts with the pinned Prometheus
+        if: ${{ !cancelled() && steps.code.outcome == 'success' }}
         run: make lab-rules-test
+      - name: Look for the shop's image
+        id: image
+        if: ${{ !cancelled() }}
+        run: |
+          if docker image inspect registry.shop.internal/shop:0.1.0 > /dev/null; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Scan the shop's image for known vulnerabilities
+        if: >-
+          ${{ !cancelled() && (steps.start.outcome == 'success'
+          || steps.image.outputs.built == 'true') }}
         run: scripts/scan_image.sh registry.shop.internal/shop:0.1.0
       - name: Show pods, events and logs after a failure
         if: failure()
