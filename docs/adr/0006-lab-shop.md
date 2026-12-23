@@ -18,7 +18,7 @@ The shop runs as normal local processes for now. There is no container, cluster,
 
 - **An idempotency key belongs to one order for good.** The key is stored before anything else happens. A retry with the same key continues the same order ID, and every step after that uses the order ID. A second order or a second charge can't appear.
 - **Two requests at once:** the second gets `409 order_in_progress`. If the first one died, its lease ends after 60 seconds and a retry takes over.
-- **Stock is reserved, then confirmed or released.** Inventory changes it with one conditional statement in Postgres, so it can't fall below zero. If a later step fails, checkout releases the stock. If checkout dies, inventory frees the reservation after 15 minutes.
+- **Stock is reserved, then confirmed or released.** Inventory changes it with one conditional statement in Postgres, so it can't fall below zero. If a later step fails, checkout releases the stock. If checkout dies before it confirms, inventory frees the stock after 15 minutes.
 - **Outbox:** the order and its event are stored in one transaction. A loop then sends the events to the stream in order, so an order placed while Redis is down still notifies the customer.
 - **Retries:** at most three attempts, with a random and growing wait, and only for GET, HEAD, PUT and DELETE. RFC 9110 calls these idempotent. A POST is sent once.
 
@@ -52,7 +52,7 @@ Postgres is real: version 18, started by `scripts/local_postgres.py`.
 ## Known limits
 
 - **An order can be paid but not placed,** if a step after the payment fails and nobody retries. There is no refund. A retry with the same key finishes the order without a second charge.
-- **If confirmed stock can't be released,** it stays taken. This is logged as `stock_release_failed`.
+- **Confirmed stock can stay taken** if the release fails or checkout dies right after confirming, and nobody retries. A failed release is logged as `stock_release_failed`.
 - **Queued payments stay queued.** Nothing takes them later, because no scenario needs it.
 - **Run one notifier only.** Two would handle events at the same time.
 - **Span attributes still hold raw paths and search text,** because the libraries put them there. They are untrusted, like all telemetry.
