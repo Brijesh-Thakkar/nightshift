@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "lab" / "deploy"
 MANIFESTS = DEPLOY / "manifests"
 WORKLOADS = ("Deployment", "Job")
+CLUSTER_WIDE = ("Namespace", "ClusterRole", "ClusterRoleBinding")
 SUPPORTED = {"apiVersion", "kind", "namespace", "resources", "configMapGenerator"}
 
 
@@ -56,8 +57,9 @@ def items() -> tuple[Item, ...]:
         for name in settings["resources"]:
             text = (path.parent / name).read_text(encoding="utf-8")
             for body in yaml.safe_load_all(text):
-                if settings.get("namespace") and body["kind"] != "Namespace":
-                    body["metadata"].setdefault("namespace", settings["namespace"])
+                if settings.get("namespace") and body["kind"] not in CLUSTER_WIDE:
+                    # Kustomize replaces a namespace that the object already has.
+                    body["metadata"]["namespace"] = settings["namespace"]
                 found.append(Item(path.parent.name, body))
         for generated in settings.get("configMapGenerator", []):
             data = {}
