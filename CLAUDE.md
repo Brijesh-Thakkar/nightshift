@@ -43,6 +43,8 @@ Addition to the PRD tree: `tests/` holds repository-wide checks.
 
 Each directory's `README.md` states what it may depend on. `packages/agent` must not import `apps/executor` or `lab/faults`.
 
+`lab/services` must stay neutral, as in a real shop: no word there may reveal that a problem was made on purpose (LAB-13). A test checks it.
+
 ## Commands
 
 Only commands that work today are listed. Add a command when it starts working.
@@ -63,6 +65,8 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make scan`: run secrets, workflows and vulns
 - `make dev`: run the whole site on `127.0.0.1:8787`, with the API on `127.0.0.1:8000` and a throwaway Postgres. Ctrl+C stops everything and deletes the data.
 - `make dev-api`: run only the API and Postgres. Nothing signs requests to it, so only `/healthz` and `/health` answer.
+- `make shop`: run the lab's shop: eight processes, a throwaway Postgres and a Redis stand-in. The gateway is on `127.0.0.1:8100` and the others on the next seven ports. Ctrl+C stops everything and deletes the data.
+- `make log-templates`: regenerate `lab/services/log_templates.json` after changing a log call in the shop
 - `make openapi`: regenerate `apps/api/openapi.json` and the page's types after changing a route or schema
 
 These touch production. Never run them, and never run `gcloud`, or `tofu plan` or `tofu apply` against real state. The user does that by hand with `docs/runbooks/`.
