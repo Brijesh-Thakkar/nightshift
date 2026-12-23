@@ -1,0 +1,100 @@
+# What the alerts do, checked by Prometheus itself: `promtool test rules rules_test.yaml`.
+# The lab workflow runs it with the pinned Prometheus image.
+rule_files:
+  - manifests/telemetry/config/rules.yaml
+evaluation_interval: 5s
+
+tests:
+  # One order a second. All of them fail from 5:00 to 7:00.
+  - interval: 5s
+    input_series:
+      - series: http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code="201"}
+        values: 0+5x60 300x24 305+5x120
+      - series: http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code="503"}
+        values: 0x60 5+5x23 120x120
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CheckoutSuccessLow
+        exp_alerts: []
+      - eval_time: 5m45s
+        alertname: CheckoutSuccessLow
+        exp_alerts: &both
+          - exp_labels: &page
+              {objective: checkout_success, service: gateway, severity: page}
+            exp_annotations: &text
+              summary: Checkout success is below its objective.
+              target: "99"
+          - exp_labels: &ticket
+              {objective: checkout_success, service: gateway, severity: ticket}
+            exp_annotations: *text
+      - eval_time: 6m50s
+        alertname: CheckoutSuccessLow
+        exp_alerts: *both
+      # The short windows end both alerts soon after the recovery.
+      - eval_time: 8m15s
+        alertname: CheckoutSuccessLow
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: GatewayLatencyHigh
+        exp_alerts: []
+
+  # Three orders in a hundred fail all the time. That is slow, but still too much.
+  - interval: 5s
+    input_series:
+      - series: http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code="201"}
+        values: 0+97x120
+      - series: http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code="503"}
+        values: 0+3x120
+      # Declined payments are correct answers.
+      - series: http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code="402"}
+        values: 0+1x120
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: CheckoutSuccessLow
+        exp_alerts:
+          - exp_labels: *ticket
+            exp_annotations: *text
+
+  # Only declined payments, and no traffic at all at the end: no alert.
+  - interval: 5s
+    input_series:
+      - series: http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code="201"}
+        values: 0+5x60 300x60
+      - series: http_server_requests_total{service_name="gateway",http_request_method="POST",http_route="/api/orders",http_response_status_code="402"}
+        values: 0+5x60 300x60
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CheckoutSuccessLow
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: CheckoutSuccessLow
+        exp_alerts: []
+
+  # Every fifth request takes longer than 500 ms.
+  - interval: 5s
+    input_series:
+      - series: http_server_request_duration_seconds_bucket{service_name="gateway",le="0.5"}
+        values: 0+80x120
+      - series: http_server_request_duration_seconds_bucket{service_name="gateway",le="1"}
+        values: 0+100x120
+      - series: http_server_request_duration_seconds_bucket{service_name="gateway",le="+Inf"}
+        values: 0+100x120
+      - series: http_server_request_duration_seconds_count{service_name="gateway"}
+        values: 0+100x120
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: GatewayLatencyHigh
+        exp_alerts:
+          - exp_labels:
+              objective: gateway_p95_latency
+              service: gateway
+              severity: ticket
+            exp_annotations:
+              summary: The gateway's p95 latency is above its objective.
+              target: "500"
+    promql_expr_test:
+      - expr: objective:current:rate1m{objective="gateway_p95_latency"}
+        eval_time: 8m
+        exp_samples:
+          - labels: objective:current:rate1m{objective="gateway_p95_latency", service="gateway"}
+            value: 875
