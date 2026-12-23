@@ -162,6 +162,7 @@ metrics:
   - latency_p95_ms
   - memory_bytes
   - messaging.consumer.lag
+  - messaging.delivery.duration
   - messaging.events
   - orders
   - payments
