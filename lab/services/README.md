@@ -23,6 +23,8 @@ python -m nightshift_shop gateway
 
 `python -m nightshift_shop migrate` creates the tables and `python -m nightshift_shop seed` adds about 2,000 products. Both read `SHOP_OWNER_DATABASE_URL`. An administrator runs `migrations/roles.sql` first.
 
+`Dockerfile` builds one image for all of them. It runs as a normal user, has no build tools and works on a read-only filesystem. [lab/deploy](../deploy/README.md) runs it on Kubernetes.
+
 ## Settings
 
 Each service reads `SHOP_*` environment variables. The settings class in its module lists them with their limits. These two are shared by all services:
