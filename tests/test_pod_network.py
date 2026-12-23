@@ -69,6 +69,18 @@ def test_only_requests_of_one_caller_are_slow(node: FakeNode, network: Network) 
     assert node.take() == ["tc qdisc del dev veth6 root"]
 
 
+def test_a_delay_can_differ_from_packet_to_packet(
+    node: FakeNode, network: Network
+) -> None:
+    network.delay(C.CHECKOUT, C.PAYMENT, 180, spread=60)
+    delays = {c.split("netem ")[1] for c in node.take() if "netem" in c}
+    assert delays == {"delay 180ms 60ms limit 5000"}
+    network.restore(C.PAYMENT)
+    network.delay(C.CHECKOUT, C.PAYMENT, 180)
+    delays = {c.split("netem ")[1] for c in node.take() if "netem" in c}
+    assert delays == {"delay 180ms limit 5000"}
+
+
 def test_the_databases_distance_adds_up_and_stays(
     node: FakeNode, network: Network
 ) -> None:

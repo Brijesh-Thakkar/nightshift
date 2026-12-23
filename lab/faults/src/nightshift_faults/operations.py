@@ -120,6 +120,7 @@ class Delay(Operation):
     caller: ComponentId | None
     callee: ComponentId
     milliseconds: int
+    spread: int = 0  # How much it differs from packet to packet, to both sides.
 
 
 @dataclass(frozen=True)

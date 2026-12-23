@@ -43,6 +43,8 @@ class Network:
     delays: dict[ComponentId, dict[ComponentId | None, int]] = field(
         default_factory=dict
     )
+    # How much a delay differs from packet to packet, to both sides.
+    spreads: dict[ComponentId, int] = field(default_factory=dict)
     # The rest of an iptables command for each component, without its chain.
     rules: dict[ComponentId, list[list[str]]] = field(default_factory=dict)
     # The database's normal distance. It stays when a problem is taken away.
@@ -67,8 +69,13 @@ class Network:
         self.shape(callee)
 
     def delay(
-        self, caller: ComponentId | None, callee: ComponentId, milliseconds: int
+        self,
+        caller: ComponentId | None,
+        callee: ComponentId,
+        milliseconds: int,
+        spread: int = 0,
     ) -> None:
+        self.spreads[callee] = spread
         self.delays.setdefault(callee, {})[caller] = milliseconds
         self.shape(callee)
 
@@ -122,6 +129,7 @@ class Network:
             self.node.on_node("iptables", "-D", CHAIN, *rule)
 
     def restore(self, component: ComponentId) -> None:
+        self.spreads.pop(component, None)
         if self.delays.pop(component, None) is not None:
             self.shape(component)
         if self.rules.pop(component, None) is not None:
@@ -137,6 +145,7 @@ class Network:
         """Delay requests on their way into the callee's pods, by who sent them."""
         base = self.distance.get(callee, 0)
         wanted = self.delays.get(callee, {})
+        spread = [f"{ms}ms"] if (ms := self.spreads.get(callee, 0)) else []
         everybody = base + wanted.get(None, 0)
         queues = [
             (address, everybody + milliseconds)
@@ -166,7 +175,7 @@ class Network:
                 self.node.on_node(
                     *qdisc, "add", "dev", device, "parent", parent, "handle",
                     f"{band + 14:x}:", "netem", "delay", f"{milliseconds}ms",
-                    "limit", QUEUE,
+                    *spread, "limit", QUEUE,
                 )  # fmt: skip
                 self.node.on_node(
                     "tc", "filter", "add", "dev", device, "parent", "1:",
