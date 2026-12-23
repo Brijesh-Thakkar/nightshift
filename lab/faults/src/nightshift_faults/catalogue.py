@@ -102,7 +102,14 @@ class Cause:
     @property
     def involved(self) -> frozenset[ComponentId]:
         """Harmless changes and disturbances stay away from these."""
-        return frozenset(component for path in self.paths for component in path)
+        named = {
+            getattr(operation, name, None)
+            for level in self.levels
+            for operation in level
+            for name in ("service", "caller", "callee")
+        }
+        reached = {component for path in self.paths for component in path}
+        return frozenset(reached | {n for n in named if isinstance(n, ComponentId)})
 
 
 type Build = Callable[[ComponentId, float, bool], Cause]
@@ -358,7 +365,7 @@ def _untried_flag(target: ComponentId, severity: float, gradual: bool) -> Cause:
 
 def _release(
     fault_id: str,
-    patches: dict[ComponentId, tuple[str, float, float]],
+    patches: dict[ComponentId, tuple[str, int, int]],
     target: ComponentId,
     severity: float,
     gradual: bool,
