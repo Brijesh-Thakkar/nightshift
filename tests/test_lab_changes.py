@@ -136,12 +136,12 @@ def test_a_config_change_sets_only_what_was_asked(
     cluster: FakeKubectl, log: ChangeLog
 ) -> None:
     before = copy.deepcopy(container(cluster, "catalog")["env"])
-    change = log.config("catalog", {"SHOP_CACHE_TTL_S": "30"})
+    change = log.config("catalog", {"SHOP_STATEMENT_TIMEOUT_MS": "900"})
     after = container(cluster, "catalog")["env"]
-    assert after == [*before, {"name": "SHOP_CACHE_TTL_S", "value": "30"}]
+    assert after == [*before, {"name": "SHOP_STATEMENT_TIMEOUT_MS", "value": "900"}]
     assert change.kind is Kind.CONFIG
-    assert "SHOP_CACHE_TTL_S" in change.summary
-    log.config("catalog", {"SHOP_CACHE_TTL_S": "60"})
+    assert "SHOP_STATEMENT_TIMEOUT_MS" in change.summary
+    log.config("catalog", {"SHOP_STATEMENT_TIMEOUT_MS": "800"})
     assert len(container(cluster, "catalog")["env"]) == len(before) + 1
 
 
