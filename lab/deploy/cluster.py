@@ -104,7 +104,7 @@ class Lab:
             )
         except FileNotFoundError:
             raise LabError(
-                f"{command[0]} is missing. Install Docker, then run 'make bootstrap-lab'"
+                f"{command[0]} is missing. Install Docker and run 'make bootstrap-lab'"
             ) from None
         except subprocess.TimeoutExpired:
             raise LabError(f"{what}: not done within {timeout:g} s") from None
