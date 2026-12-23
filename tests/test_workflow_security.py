@@ -156,7 +156,9 @@ jobs:
 class WorkflowTest(unittest.TestCase):
     def test_workflows_exist(self) -> None:
         names = {path.name for path in WORKFLOWS.glob("*")}
-        self.assertEqual({"ci.yml", "deploy.yml", "lab.yml", "security.yml"}, names)
+        self.assertEqual(
+            {"ci.yml", "deploy.yml", "lab.yml", "record.yml", "security.yml"}, names
+        )
 
     def test_the_lab_has_no_secrets_and_a_limit(self) -> None:
         text = (WORKFLOWS / "lab.yml").read_text(encoding="utf-8")
@@ -270,6 +272,64 @@ class DeployWorkflowTest(unittest.TestCase):
         last = steps(self.text)[-1]
         self.assertIn("if: always()", [line.strip() for line in last])
         self.assertIn('rm -rf -- "$RUNNER_TEMP/nightshift-deploy"', "".join(last))
+
+
+class RecordWorkflowTest(unittest.TestCase):
+    """The workflow that records incidents, and what its log may show."""
+
+    def setUp(self) -> None:
+        self.text = (WORKFLOWS / "record.yml").read_text(encoding="utf-8")
+        self.steps = ["\n".join(step) for step in steps(self.text)]
+
+    def step(self, part: str) -> str:
+        [found] = [step for step in self.steps if part in step]
+        return found
+
+    def test_it_has_no_secrets_and_only_reads(self) -> None:
+        self.assertEqual({"plan", "record", "report"}, set(jobs(self.text)))
+        self.assertNotIn("secrets", self.text)
+        self.assertNotIn("write", self.text)
+        for name, lines in jobs(self.text).items():
+            place = lines.index("    permissions:")
+            self.assertTrue(lines[place + 1].startswith("      contents: read"), name)
+            self.assertLessEqual(indent_of(lines[place + 2]), 4, name)
+        uses = [line for line in code_lines(self.text) if USES_KEY.search(line)]
+        self.assertTrue(all("uses: actions/" in line for line in uses))
+
+    def test_the_test_split_is_no_choice(self) -> None:
+        self.assertIn("        options: [pilot, dev, validation]", self.text)
+
+    def test_at_most_six_at_once_and_one_failure_stops_no_other(self) -> None:
+        lines = [line.strip() for line in jobs(self.text)["record"]]
+        self.assertIn("max-parallel: 6", lines)
+        self.assertIn("fail-fast: false", lines)
+
+    def test_bundles_and_labels_are_apart_and_kept_for_three_days(self) -> None:
+        bundle = self.step("name: bundle-${{ matrix.number }}")
+        label = self.step("name: label-${{ matrix.number }}")
+        self.assertIn("path: recorded/bundles\n", bundle)
+        self.assertIn("path: recorded/private\n", label)
+        for step in (bundle, label):
+            self.assertIn("retention-days: 3", step)
+        self.assertIn("if: always()", label)
+        self.assertNotIn("always()", bundle)
+
+    def test_the_details_of_the_dataset_never_reach_the_log(self) -> None:
+        diagnose = self.step("make lab-diagnose")
+        self.assertIn("recorded/private/diagnose.txt", diagnose)
+        self.assertIn("if: failure()", diagnose)
+        self.assertLess(
+            self.steps.index(diagnose),
+            self.steps.index(self.step("name: label-${{ matrix.number }}")),
+        )
+        self.assertIn("if: always()", self.step("make lab-down"))
+
+    def test_the_report_runs_after_every_failure(self) -> None:
+        self.assertIn("    needs: [plan, record]", jobs(self.text)["report"])
+        self.assertIn(
+            "    if: ${{ !cancelled() && needs.plan.result == 'success' }}",
+            jobs(self.text)["report"],
+        )
 
 
 class CheckTest(unittest.TestCase):
