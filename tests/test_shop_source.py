@@ -2,11 +2,11 @@
 
 import ast
 import json
-import re
 from pathlib import Path
 
 import pytest
 from export_log_templates import OUTPUT, SOURCE, LogCallError, collect, render
+from shop_words import revealing_words
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOP = ROOT / "lab" / "services"
@@ -15,28 +15,11 @@ SERVICE_NAMES = {
     "gateway", "catalog", "cart", "checkout",
     "inventory", "payment", "notifier", "payment_provider",
 }  # fmt: skip
-# LAB-13. "default" is the one ordinary word that contains one of these.
-REVEALING = re.compile(
-    r"(?<!de)fault|inject|chaos|simulat|toxiproxy|sabotag|nightshift(?!_shop|-shop)",
-    re.IGNORECASE,
-)
-# OpenTelemetry chose this function name. No other use of the word is allowed.
-LIBRARY_CALL = "propagate.inject("
-CATALOGUE_ID = re.compile(r"(?<![A-Za-z0-9])F(0[1-9]|1[0-9]|2[0-4])(?![A-Za-z0-9])")
 
 
 def shop_files() -> list[Path]:
     files = [path for path in SHOP.rglob("*") if path.is_file()]
     return [path for path in files if "__pycache__" not in path.parts]
-
-
-def revealing_words(text: str) -> list[str]:
-    text = text.replace(LIBRARY_CALL, "")
-    return [
-        match.group()
-        for pattern in (REVEALING, CATALOGUE_ID)
-        for match in pattern.finditer(text)
-    ]
 
 
 @pytest.mark.parametrize(
