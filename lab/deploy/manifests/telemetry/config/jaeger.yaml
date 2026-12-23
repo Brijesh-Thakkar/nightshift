@@ -1,0 +1,38 @@
+# Traces are kept in memory only. The oldest ones go first.
+service:
+  extensions: [healthcheckv2, jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [jaeger_storage_exporter]
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: none
+extensions:
+  healthcheckv2:
+    use_v2: true
+    http:
+      endpoint: 0.0.0.0:13133
+  jaeger_storage:
+    backends:
+      memory:
+        memory:
+          max_traces: 30000
+  jaeger_query:
+    # Otherwise Jaeger traces itself, and sends that to where nothing listens.
+    enable_tracing: false
+    storage:
+      traces: memory
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  batch:
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: memory
