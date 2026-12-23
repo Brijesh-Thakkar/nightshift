@@ -60,7 +60,7 @@ def behind() -> Behind:
 
 @pytest.fixture
 def client(shop: ShopTest, behind: Behind) -> Iterator[ServiceClient]:
-    shop.parts.transport = httpx.MockTransport(behind)
+    shop.parts.transport = lambda: httpx.MockTransport(behind)
     settings = GatewaySettings.model_validate(
         {
             "catalog_url": "http://catalog",

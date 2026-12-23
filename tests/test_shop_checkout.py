@@ -108,7 +108,7 @@ def key() -> str:
 def service(
     shop: ShopTest, neighbours: Neighbours, orders: Orders, **more: float
 ) -> ServiceClient:
-    shop.parts.transport = httpx.MockTransport(neighbours)
+    shop.parts.transport = lambda: httpx.MockTransport(neighbours)
     settings = CheckoutSettings.model_validate(
         {
             "database_url": orders.url,

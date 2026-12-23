@@ -31,7 +31,7 @@ def call(
     shop: ShopTest, handler: Handler, method: str = "GET", **settings: float
 ) -> Item | None:
     async def run() -> Item | None:
-        shop.parts.transport = httpx.MockTransport(handler)
+        shop.parts.transport = lambda: httpx.MockTransport(handler)
         runtime = Runtime("cart", ServiceSettings.model_validate(settings), shop.parts)
         upstream = runtime.upstream("catalog", "http://catalog", 0.2)
         try:

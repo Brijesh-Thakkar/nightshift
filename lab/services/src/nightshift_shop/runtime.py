@@ -37,7 +37,8 @@ type Task = Callable[[], Awaitable[None]]
 class Parts:
     """Replacements for what a service would otherwise create itself."""
 
-    transport: httpx.AsyncBaseTransport | None = None
+    # Called once for each client, because tracing a client changes its transport.
+    transport: Callable[[], httpx.AsyncBaseTransport] | None = None
     redis: Callable[[], Redis] | None = None
     telemetry: Telemetry | None = None
     stream: TextIO | None = None
@@ -82,7 +83,7 @@ class Runtime:
     def upstream(self, server: str, url: str, timeout: float) -> Upstream:
         client = httpx.AsyncClient(
             base_url=url,
-            transport=self.parts.transport,
+            transport=self.parts.transport() if self.parts.transport else None,
             timeout=timeout,
             follow_redirects=False,
             # Proxy settings in the environment must not redirect internal calls.

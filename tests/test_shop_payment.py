@@ -36,7 +36,7 @@ class Provider:
 def service(
     shop: ShopTest, provider: Provider, flags: Path | None = None, **more: float
 ) -> ServiceClient:
-    shop.parts.transport = httpx.MockTransport(provider)
+    shop.parts.transport = lambda: httpx.MockTransport(provider)
     settings = payment.PaymentSettings.model_validate(
         {
             "provider_url": "http://provider",
