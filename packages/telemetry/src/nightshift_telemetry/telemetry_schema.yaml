@@ -1,0 +1,257 @@
+# Which telemetry fields can be trusted (PRD section 6.5, step 1).
+#
+# - Anything that isn't listed is untrusted.
+# - An untrusted value becomes a placeholder, such as USER_AGENT_4821907365.
+# - A trusted value is shown only if it has the declared shape or is one of the listed
+#   values. Otherwise it becomes a placeholder too.
+# - A field is untrusted if a client can influence it at all, even if it is validated.
+#
+# Shapes are regular expressions in schema.py. `placeholder` sets another prefix, so
+# that the same value looks the same in two places.
+schema_version: 1
+
+# Fields of the shop's log messages. Must agree with log_templates.json.
+log_fields:
+  attempt: {trust: trusted, shape: number}
+  cart_id: {trust: untrusted}
+  config_digest: {trust: trusted, shape: identifier}
+  count: {trust: trusted, shape: number}
+  delivery_note: {trust: untrusted}
+  dependency:
+    trust: trusted
+    values: [cart, catalog, checkout, database, gateway, inventory, notifier, payment, payment-provider, redis]
+  duration_ms: {trust: trusted, shape: number}
+  error_type: {trust: trusted, shape: exception}
+  flag: {trust: trusted, values: [payment_fallback]}
+  logger: {trust: trusted, shape: names}
+  message_id: {trust: trusted, shape: identifier}
+  method: {trust: trusted, values: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, OTHER]}
+  new_value: {trust: trusted, shape: setting}
+  old_value: {trust: trusted, shape: setting}
+  order_id: {trust: trusted, shape: identifier}
+  product_id: {trust: untrusted}
+  reason: {trust: trusted, shape: names}
+  retry_in_ms: {trust: trusted, shape: number}
+  route: {trust: trusted, shape: route}
+  search_text: {trust: untrusted}
+  status: {trust: trusted, shape: number}
+  total_minor: {trust: trusted, shape: number}
+  user_agent: {trust: untrusted}
+
+log_columns:
+  severity: {trust: trusted, values: [debug, info, warn, warning, error, critical, fatal]}
+  trace_id: {trust: trusted, shape: identifier}
+
+# The libraries put raw paths and search text into spans, so most of this is untrusted.
+span_attributes:
+  db.collection.name: {trust: untrusted}
+  db.name: {trust: untrusted}
+  db.operation: {trust: trusted, shape: operation}
+  db.operation.name: {trust: trusted, shape: operation}
+  db.query.text: {trust: untrusted, placeholder: DB_QUERY}
+  db.statement: {trust: untrusted, placeholder: DB_QUERY}
+  db.system: {trust: trusted, values: [postgresql, redis]}
+  db.system.name: {trust: trusted, values: [postgresql, redis]}
+  db.user: {trust: untrusted}
+  error.type: {trust: trusted, shape: exception}
+  http.host: {trust: untrusted}
+  http.method: {trust: trusted, values: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS]}
+  http.request.method: {trust: trusted, values: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS]}
+  http.request.method_original: {trust: untrusted}
+  http.response.status_code: {trust: trusted, shape: number}
+  http.route: {trust: trusted, shape: route}
+  http.scheme: {trust: trusted, values: [http, https]}
+  http.server_name: {trust: untrusted}
+  http.status_code: {trust: trusted, shape: number}
+  http.target: {trust: untrusted, placeholder: URL_PATH}
+  http.url: {trust: untrusted, placeholder: URL}
+  http.user_agent: {trust: untrusted, placeholder: USER_AGENT}
+  messaging.destination.name: {trust: trusted, values: [orders.events]}
+  messaging.system: {trust: trusted, values: [redis]}
+  net.peer.ip: {trust: untrusted}
+  net.peer.name: {trust: untrusted}
+  server.address: {trust: untrusted}
+  url.full: {trust: untrusted, placeholder: URL}
+  url.path: {trust: untrusted, placeholder: URL_PATH}
+  url.query: {trust: untrusted}
+  url.scheme: {trust: trusted, values: [http, https]}
+  user_agent.original: {trust: untrusted, placeholder: USER_AGENT}
+
+span_columns:
+  operation: {trust: trusted, shape: operation}
+  parent_id: {trust: trusted, shape: identifier, placeholder: SPAN_ID}
+  span_id: {trust: trusted, shape: identifier, placeholder: SPAN_ID}
+  status: {trust: trusted, values: [ok, error, unset]}
+  trace_id: {trust: trusted, shape: identifier}
+
+metric_labels:
+  cache: {trust: trusted, values: [product, search]}
+  http.request.method: {trust: trusted, values: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, OTHER]}
+  http.response.status_code: {trust: trusted, shape: number}
+  http.route: {trust: trusted, shape: route}
+  quantile: {trust: trusted, shape: number}
+  result:
+    trust: trusted
+    values: [cart_empty, conflict, declined, error, hit, key_reused, miss, ok, out_of_stock, paid, payment_declined, placed, queued, timeout, unknown_product]
+  server:
+    trust: trusted
+    values: [cart, catalog, checkout, gateway, inventory, notifier, payment, payment-provider]
+  state: {trust: trusted, values: [idle, used]}
+  stream: {trust: trusted, values: [orders.events]}
+
+# `summary` is free text. Only known settings are read out of it. See `settings`.
+change_fields:
+  actor_role: {trust: trusted, values: [automation, ci, developer, operator, scheduler]}
+  diff_ref: {trust: trusted, shape: change_id, placeholder: CHANGE_ID}
+  kind: {trust: trusted, values: [config, deploy, flag, migration, scale]}
+  summary: {trust: untrusted, placeholder: CHANGE_SUMMARY}
+  target:
+    trust: trusted
+    values: [cart, catalog, checkout, gateway, inventory, notifier, payment, payment-provider, postgres, redis, payment_fallback]
+  value: {trust: trusted, shape: setting}
+
+# Pod names carry nothing that the service doesn't say, so none is shown.
+pod_fields:
+  kind: {trust: trusted, values: [event, limit, probe, state]}
+  pod: {trust: untrusted}
+  reason:
+    trust: trusted
+    values:
+      - BackOff
+      - Completed
+      - ContainerCreating
+      - CrashLoopBackOff
+      - Created
+      - ErrImagePull
+      - Error
+      - Evicted
+      - Failed
+      - FailedMount
+      - FailedScheduling
+      - ImagePullBackOff
+      - Killing
+      - NotReady
+      - OOMKilled
+      - Pending
+      - Pulled
+      - Pulling
+      - Ready
+      - Restarted
+      - Running
+      - ScalingReplicaSet
+      - Scheduled
+      - Started
+      - Succeeded
+      - Terminated
+      - Unhealthy
+
+# Metric names that are shown. The recorder's own names must be added here, or the agent
+# sees METRIC_4821907365, which it can query but not understand.
+metrics:
+  - cache.requests
+  - cpu_percent
+  - db.client.connection.count
+  - db.client.connection.max
+  - db.client.connection.pending_requests
+  - db.client.connection.wait_time.total
+  - error_rate
+  - http.client.request.duration
+  - http.server.errors
+  - http.server.request.duration
+  - http.server.requests
+  - latency_p95_ms
+  - memory_bytes
+  - messaging.consumer.lag
+  - messaging.events
+  - orders
+  - payments
+  - process.memory.usage
+  - request_rate
+
+# The shop's route templates. A raw path never matches one that has a parameter.
+routes:
+  - /api/carts/{cart_id}
+  - /api/carts/{cart_id}/items/{product_id}
+  - /api/orders
+  - /api/orders/{order_id}
+  - /api/products
+  - /api/products/{product_id}
+  - /carts/{cart_id}
+  - /carts/{cart_id}/items/{product_id}
+  - /charges
+  - /orders
+  - /orders/{order_id}
+  - /payments
+  - /products
+  - /products/{product_id}
+  - /reservations/{reservation_id}
+  - /reservations/{reservation_id}/confirmation
+  - /stock/{product_id}
+  - unmatched
+
+# Span names besides "GET /route". A name can hold several commands of one kind. GET and
+# DELETE are left out, because they can also be HTTP calls: they show no dependency.
+operations:
+  postgres: [BEGIN, COMMIT, INSERT, ROLLBACK, SELECT, UPDATE, WITH]
+  redis: [DEL, EXPIRE, HDEL, HGETALL, HSET, LPUSH, MULTI, RPUSH, SET, XACK, XADD, XAUTOCLAIM, XGROUP, XINFO, XLEN, XPENDING, XREADGROUP]
+  other: ["process orders.events", "publish orders.events"]
+
+# Settings that a change may show, written as "pool_size: 4 -> 10" in its summary.
+settings:
+  - cpu_limit
+  - memory_limit
+  - payment_fallback
+  - pool_size
+  - pool_timeout_s
+  - redis_timeout_s
+  - replicas
+  - statement_timeout_ms
+  - upstream_attempts
+  - upstream_timeout_s
+  - version
+
+# The only exception classes that are ever shown.
+exceptions:
+  - AssertionError
+  - AttributeError
+  - BadStatus
+  - BusyLoadingError
+  - CancelledError
+  - ConnectError
+  - ConnectTimeout
+  - ConnectionError
+  - ConnectionRefusedError
+  - ConnectionResetError
+  - DeadlockDetected
+  - IndexError
+  - IntegrityError
+  - InterfaceError
+  - JSONDecodeError
+  - KeyError
+  - LockNotAvailable
+  - MemoryError
+  - OSError
+  - OperationalError
+  - OutOfMemoryError
+  - PoolClosed
+  - PoolTimeout
+  - ProgrammingError
+  - QueryCanceled
+  - ReadError
+  - ReadTimeout
+  - RedisError
+  - RemoteProtocolError
+  - ResponseError
+  - RuntimeError
+  - ServiceError
+  - TimeoutError
+  - TypeError
+  - UndefinedColumn
+  - UndefinedTable
+  - UnexpectedAnswer
+  - UpstreamError
+  - ValidationError
+  - ValueError
+  - WriteError
+  - WriteTimeout
+  - gaierror
