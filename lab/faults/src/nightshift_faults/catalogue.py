@@ -565,8 +565,7 @@ _TYPES = (
         (CHECKOUT, INVENTORY), _bad_credentials,
     ),
     FaultType(
-        "F10", "Database connection pool too small",
-        (CHECKOUT, INVENTORY), _small_pool,
+        "F10", "Database connection pool too small", (CHECKOUT,), _small_pool
     ),
     FaultType(
         "F11", "Timeout shorter than a normal answer",
