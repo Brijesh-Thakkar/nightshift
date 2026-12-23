@@ -6,6 +6,7 @@ import pytest
 from api_database import create_api_database, migrate
 from local_postgres import LocalPostgres, local_postgres
 from pydantic import SecretStr
+from shop_testing import ShopTest
 
 from nightshift_api.settings import Environment, Settings
 
@@ -44,3 +45,10 @@ def offline_settings() -> Settings:
         database_url=SecretStr(url),
         edge_hmac_key=SecretStr("ab" * 32),
     )
+
+
+@pytest.fixture
+def shop() -> Iterator[ShopTest]:
+    test = ShopTest()
+    yield test
+    test.close()
