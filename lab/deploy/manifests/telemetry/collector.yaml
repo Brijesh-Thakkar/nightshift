@@ -1,5 +1,5 @@
-# The only pod with a Kubernetes token. It can read pod states, events and the node's
-# metrics, and nothing else.
+# The only pod with a Kubernetes token. It can read the node's metrics, and what
+# manifests/namespaces/collector.yaml allows in the shop's namespace.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -22,47 +22,6 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: otel-collector-node-metrics
-subjects:
-  - kind: ServiceAccount
-    name: otel-collector
-    namespace: telemetry
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: otel-collector
-  namespace: shop
-rules:
-  - apiGroups: [""]
-    resources:
-      - events
-      - persistentvolumeclaims
-      - pods
-      - pods/status
-      - replicationcontrollers
-      - replicationcontrollers/status
-      - resourcequotas
-      - services
-    verbs: [get, list, watch]
-  - apiGroups: [apps]
-    resources: [daemonsets, deployments, replicasets, statefulsets]
-    verbs: [get, list, watch]
-  - apiGroups: [batch]
-    resources: [jobs, cronjobs]
-    verbs: [get, list, watch]
-  - apiGroups: [autoscaling]
-    resources: [horizontalpodautoscalers]
-    verbs: [get, list, watch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: otel-collector
-  namespace: shop
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: otel-collector
 subjects:
   - kind: ServiceAccount
     name: otel-collector
