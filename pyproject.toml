@@ -109,6 +109,7 @@ pythonpath = ["scripts", "tests"]
 addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers"]
 
 [tool.coverage.run]
+branch = true
 source = ["packages"]
 
 [tool.importlinter]
