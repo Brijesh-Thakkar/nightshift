@@ -203,6 +203,15 @@ def test_reserving_uses_a_fixed_number_of_queries(
     assert queries(1) == queries(40)
 
 
+def test_an_idle_service_makes_no_traces(
+    shop: ShopTest, postgres: LocalPostgres, shop_database: str, stock: Stock
+) -> None:
+    values = settings(postgres, shop_database, expiry_interval_s=0.02)
+    with ServiceClient(create_app(values, shop.parts)) as client:
+        client.run(asyncio.sleep(0.2))
+    assert not shop.finished_spans()
+
+
 def test_reads_the_stock_of_a_product(client: ServiceClient) -> None:
     assert client.get("/stock/P00003").json() == {
         "product_id": "P00003",
