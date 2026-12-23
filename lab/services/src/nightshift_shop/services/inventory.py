@@ -204,7 +204,8 @@ class Inventory:
         while True:
             await asyncio.sleep(self.settings.expiry_interval_s)
             try:
-                await self.expire()
+                with self.runtime.telemetry.quiet():
+                    await self.expire()
             except ServiceError:
                 continue  # Already logged. The next round tries again.
 
