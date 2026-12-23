@@ -1,7 +1,7 @@
 """Every type of problem can be caused and fixed again, on a stand-in for the cluster.
 
 The stand-in keeps the real manifests in memory. What it can't show is whether the
-problem hurts: `lab/faults/local.py` tries that with real processes, and CI for real.
+problem hurts. Only a recording in CI does.
 """
 
 import base64
