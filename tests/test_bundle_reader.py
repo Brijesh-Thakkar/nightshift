@@ -19,6 +19,7 @@ from bundle_builder import (
 )
 
 from nightshift_core.components import ComponentId
+from nightshift_telemetry.backend import Change, PodEvent, TelemetryBackend
 from nightshift_telemetry.bundle import (
     MAX_BUNDLE_BYTES,
     MAX_JSON_BYTES,
@@ -70,6 +71,27 @@ def test_logs_and_spans_are_read(folder: Path) -> None:
         slow = [span for span in bundle.spans() if span.duration_ms == 400.0]
         assert len(slow) == 84
         assert {span.service for span in slow} == {ComponentId.INVENTORY}
+
+
+def test_every_other_column_is_read(folder: Path) -> None:
+    with open_bundle(folder) as bundle:
+        backend: TelemetryBackend = bundle
+        log = next(log for log in backend.logs() if log.severity == "INFO")
+        assert (log.fields, log.trace_id) == ({"route": "/cart"}, "t1")
+        span = backend.spans()[0]
+        assert (span.trace_id, span.span_id) == ("t0", "s0gateway")
+        assert (span.parent_id, span.operation) == (None, "handle")
+        assert span.attributes == {}
+        [change] = backend.changes()
+        assert change == Change(
+            at(290).timestamp(), "deploy", "catalog", "ci", "Release 7", "chg_a1"
+        )
+        [event] = backend.pod_events()
+        assert event == PodEvent(
+            at(10).timestamp(), ComponentId.GATEWAY, "gateway-1", "state", "Running", 1
+        )
+        assert backend.window == bundle.manifest.window
+        assert backend.services == bundle.manifest.services
 
 
 def test_missing_values_stay_missing(tmp_path: Path) -> None:
