@@ -15,7 +15,6 @@ from pydantic import Field, TypeAdapter
 from nightshift_core.components import ComponentId
 from nightshift_core.diagnosis import EvidenceIds, FaultCategory
 from nightshift_core.model import EvidenceId, StrictModel, Text, UtcTime
-from nightshift_runs.states import RunState
 
 MAX_EVENT_BYTES = 32 * 1024
 
@@ -100,11 +99,6 @@ class RunResumed(StrictModel):
     kind: Literal["run_resumed"] = "run_resumed"
 
 
-class RunFinished(StrictModel):
-    kind: Literal["run_finished"] = "run_finished"
-    state: RunState
-
-
 type RunEvent = Annotated[
     RunStarted
     | TriageDone
@@ -112,8 +106,7 @@ type RunEvent = Annotated[
     | ToolUsed
     | HypothesesChanged
     | AnswerChecked
-    | RunResumed
-    | RunFinished,
+    | RunResumed,
     Field(discriminator="kind"),
 ]
 

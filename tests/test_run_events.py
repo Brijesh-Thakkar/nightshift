@@ -24,7 +24,7 @@ def test_an_event_survives_the_database() -> None:
     [
         {"kind": "label", "fault_id": "F01"},
         {"kind": "run_resumed", "note": "anything"},
-        {"kind": "run_finished", "state": "won"},
+        {"kind": "answer_checked", "passed": "yes", "reasons": []},
         {"kind": "tool_used", "tool": "Rm -rf", "evidence_id": None,
          "arguments": None, "is_error": True, "result": ""},
         {"kind": "tool_used", "tool": "a", "evidence_id": None,
