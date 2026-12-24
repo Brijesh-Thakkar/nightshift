@@ -20,12 +20,16 @@ from pydantic import Field, ValidationError, model_validator
 
 from nightshift_core.manifest import Manifest
 from nightshift_core.model import IncidentId, Sha256, StrictModel
-from nightshift_telemetry.bundle import MANIFEST, MAX_BUNDLE_BYTES, MAX_JSON_BYTES
 
 PINS = Path(__file__).with_name("bundles.json")
 # Fixed here, so no setting, visitor or incident can choose another place.
 RELEASES = "https://github.com/Brijesh-Thakkar/nightshift/releases/download"
 RELEASE_FILES = "release-assets.githubusercontent.com"
+# The same as in the module that opens a bundle. The worker may not import that one,
+# because it also leads to raw text. tests/test_worker_bundles.py compares them.
+MANIFEST = "manifest.json"
+MAX_JSON_BYTES = 64 * 1024
+MAX_BUNDLE_BYTES = 15 * 1024 * 1024
 TIMEOUT_S = 10.0  # Without any byte.
 FILE_TIMEOUT_S = 30.0  # For a whole file.
 

@@ -6,6 +6,7 @@ import httpx2
 import pytest
 from worker_script import write_incident
 
+from nightshift_telemetry import bundle as raw_bundle
 from nightshift_telemetry.toolbox import open_replay
 from nightshift_worker import bundles
 from nightshift_worker.bundles import (
@@ -20,6 +21,7 @@ from nightshift_worker.bundles import (
     checked_bundle,
     read_pins,
 )
+from nightshift_worker.investigation import opened
 
 FILES = "https://release-assets.githubusercontent.com"
 DAMAGE = "0" * 64
@@ -190,6 +192,26 @@ def test_a_huge_answer_is_cut(tmp_path: Path) -> None:
     )
     with pytest.raises(BundleDamaged):
         source.fetch("inc_0001", "ab" * 32, tmp_path)
+
+
+def test_the_copied_limits_are_the_real_ones() -> None:
+    for name in ("MANIFEST", "MAX_JSON_BYTES", "MAX_BUNDLE_BYTES"):
+        assert getattr(bundles, name) == getattr(raw_bundle, name)
+
+
+def test_a_bundle_that_does_not_open_is_damaged(tmp_path: Path) -> None:
+    """Its hashes can be right and its content still wrong."""
+    folder, _ = write_incident(tmp_path)
+    (folder / "logs.parquet").write_bytes(b"text of an attacker")
+    with pytest.raises(BundleDamaged) as caught, opened(folder):
+        pytest.fail("it opened")
+    assert str(caught.value) == "BundleError"
+
+
+def test_a_failure_during_the_run_is_not_blamed_on_the_bundle(tmp_path: Path) -> None:
+    folder, _ = write_incident(tmp_path)
+    with pytest.raises(LookupError), opened(folder):
+        raise LookupError
 
 
 def test_the_built_in_pins_are_valid() -> None:

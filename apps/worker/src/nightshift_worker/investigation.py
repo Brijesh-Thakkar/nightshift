@@ -10,9 +10,11 @@ import multiprocessing
 import os
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from enum import IntEnum
+from pathlib import Path
 
 from opentelemetry import trace
 
@@ -26,8 +28,7 @@ from nightshift_agent.store import StoreError
 from nightshift_runs import tracing
 from nightshift_runs.logs import configure_logging, current_run_id
 from nightshift_runs.states import Reason, RunState
-from nightshift_telemetry.bundle import BundleError
-from nightshift_telemetry.toolbox import open_replay
+from nightshift_telemetry.toolbox import Toolbox, open_replay
 from nightshift_worker.bundles import (
     BundleDamaged,
     BundleUnavailable,
@@ -114,7 +115,7 @@ def _run(job: Job, database: Database) -> Exit:
                 lease.incident_id,
                 lease.manifest_sha256,
             ) as folder,
-            open_replay(folder) as toolbox,
+            opened(folder) as toolbox,
         ):
             tracer = tracing.make_tracer("nightshift-worker")
             parent = tracing.run_context(lease.run_id)
@@ -151,7 +152,7 @@ def _run(job: Job, database: Database) -> Exit:
                 span.set_attributes(
                     {tracing.STATE: state.value, tracing.COST: result.spent.cost_nano}
                 )
-    except (BundleDamaged, BundleError) as error:
+    except BundleDamaged as error:
         logger.error("bundle refused", extra={"error_type": type(error).__name__})
         reason = Reason.INCIDENT_UNUSABLE
         end_without_result(database, lease, RunState.FAILED, reason)
@@ -164,6 +165,18 @@ def _run(job: Job, database: Database) -> Exit:
     end(database, lease, state, reason, record=lambda c: _save(c, lease, result))
     logger.info("run ended", extra={"state": state.value, "attempt": lease.attempt})
     return Exit.ENDED
+
+
+@contextmanager
+def opened(folder: Path) -> Iterator[Toolbox]:
+    """Open the tools. Every file has the right hash, so a failure here is for good."""
+    with ExitStack() as stack:
+        try:
+            toolbox = stack.enter_context(open_replay(folder))
+        except Exception as error:
+            # The type is enough. A text could quote the bundle.
+            raise BundleDamaged(type(error).__name__) from None
+        yield toolbox
 
 
 def _save(connection: Connection, lease: Lease, result: RunResult) -> None:
