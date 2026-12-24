@@ -1,7 +1,8 @@
-"""Deploy the API to Cloud Run. Only .github/workflows/deploy.yml runs this.
+"""Deploy the API and the worker to Cloud Run. Only the deploy workflow runs this.
 
-The new version first runs without traffic. It gets traffic only after it passes a
-check, and the old version gets it back if the public site then looks wrong.
+The new versions first run without traffic. They get traffic only after they pass a
+check, and the old versions get it back if the public site then looks wrong. Nobody can
+call the worker from here, so for it Cloud Run's own start check has to be enough.
 
 It uses only the standard library, so the deploy job installs no packages.
 """
@@ -15,7 +16,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType
@@ -27,7 +28,7 @@ SCRIPTS = ROOT / "scripts"
 MIGRATIONS = ROOT / "apps" / "api" / "migrations" / "versions"
 REGION = "us-east1"
 REGISTRY = f"{REGION}-docker.pkg.dev"
-SERVICE = "api"
+API, WORKER = "api", "worker"
 TAG = "candidate"
 TRIES = 10
 WAIT_S = 6.0
@@ -52,10 +53,15 @@ class Settings:
     token_url: str
     token: str
     folder: Path
+    worker: bool
 
     @property
-    def image(self) -> str:
-        return f"{REGISTRY}/{self.project}/nightshift/{SERVICE}"
+    def services(self) -> tuple[str, ...]:
+        # The worker first: it must understand what the new API sends.
+        return (WORKER, API) if self.worker else (API,)
+
+    def image(self, service: str) -> str:
+        return f"{REGISTRY}/{self.project}/nightshift/{service}"
 
 
 def read_settings() -> Settings:
@@ -73,6 +79,7 @@ def read_settings() -> Settings:
         token_url=read("ACTIONS_ID_TOKEN_REQUEST_URL", r"https://\S+"),
         token=read("ACTIONS_ID_TOKEN_REQUEST_TOKEN", r"[^\s,]+"),
         folder=Path(read("RUNNER_TEMP", r"/.+")) / "nightshift-deploy",
+        worker=read("WORKER_ENABLED", "(?:true|false)?") == "true",
     )
 
 
@@ -188,19 +195,23 @@ def signed_in(settings: Settings) -> Iterator[None]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def push(settings: Settings, image: str) -> str:
-    """Push the image and return its address by digest."""
+def sign_in_to_registry() -> None:
     token = run("gcloud", "auth", "print-access-token").strip()
     run(
         "docker", "login", "--username=oauth2accesstoken", "--password-stdin",
         f"https://{REGISTRY}", given=token,
     )  # fmt: skip
+
+
+def push(settings: Settings, service: str) -> str:
+    """Push the image and return its address by digest."""
+    image = f"{settings.image(service)}:{settings.commit}"
     run("docker", "push", image, show=True)
     digests = run(
         "docker", "image", "inspect",
         "--format={{range .RepoDigests}}{{println .}}{{end}}", image,
     )  # fmt: skip
-    pattern = re.escape(settings.image) + r"@sha256:[0-9a-f]{64}"
+    pattern = re.escape(settings.image(service)) + r"@sha256:[0-9a-f]{64}"
     found = [line for line in digests.split() if re.fullmatch(pattern, line)]
     if len(found) != 1:
         raise DeployError("docker didn't give one digest for the pushed image")
@@ -217,9 +228,9 @@ class Live:
     candidate_url: str | None
 
 
-def describe() -> Live:
+def describe(service: str) -> Live:
     output = run(
-        "gcloud", "run", "services", "describe", SERVICE,
+        "gcloud", "run", "services", "describe", service,
         f"--region={REGION}", "--format=json",
     )  # fmt: skip
     try:
@@ -242,21 +253,21 @@ def describe() -> Live:
         raise DeployError(f"can't read the service: {type(error).__name__}") from None
 
 
-def traffic_command(shares: dict[str, int]) -> list[str]:
+def traffic_command(service: str, shares: dict[str, int]) -> list[str]:
     split = ",".join(f"{revision}={share}" for revision, share in shares.items())
     return [
-        "gcloud", "run", "services", "update-traffic", SERVICE,
+        "gcloud", "run", "services", "update-traffic", service,
         f"--region={REGION}", f"--to-revisions={split}",
     ]  # fmt: skip
 
 
-def deploy_without_traffic(digest: str) -> tuple[str, str]:
+def deploy_without_traffic(service: str, digest: str) -> tuple[str, str]:
     """Start the new version, and return its revision and its own address."""
     run(
-        "gcloud", "run", "deploy", SERVICE, f"--region={REGION}",
+        "gcloud", "run", "deploy", service, f"--region={REGION}",
         f"--image={digest}", "--no-traffic", f"--tag={TAG}",
     )  # fmt: skip
-    live = describe()
+    live = describe(service)
     url = live.candidate_url or ""
     if live.image != digest or not live.candidate:
         raise DeployError("the new revision doesn't run the pushed image")
@@ -295,13 +306,13 @@ def check_public_site(settings: Settings) -> None:
 
 
 @contextmanager
-def restored_on_failure(shares: dict[str, int]) -> Iterator[None]:
+def restored_on_failure(service: str, shares: dict[str, int]) -> Iterator[None]:
     """Give the traffic back to the old version if anything goes wrong inside."""
     try:
         yield
     except BaseException as error:
-        step("Failed. Returning to the previous revision")
-        command = traffic_command(shares)
+        step(f"Failed. Returning to the previous revision of {service}")
+        command = traffic_command(service, shares)
         try:
             run(*command)
         except DeployError:
@@ -309,6 +320,20 @@ def restored_on_failure(shares: dict[str, int]) -> Iterator[None]:
                 f"{error}. ROLLBACK FAILED. Run this now: {' '.join(command)}"
             ) from None
         raise
+
+
+def build(settings: Settings, service: str) -> None:
+    image = f"{settings.image(service)}:{settings.commit}"
+    step(f"Building the image of {service}")
+    run(
+        "docker", "build", f"--file={ROOT / 'apps' / service / 'Dockerfile'}",
+        f"--build-arg=GIT_COMMIT={settings.commit}", "--provenance=false",
+        f"--tag={image}", str(ROOT), show=True,
+    )  # fmt: skip
+    step("Checking the image")
+    run(str(SCRIPTS / "check_image.sh"), service, image, settings.commit, show=True)
+    step("Scanning the image")
+    run(str(SCRIPTS / "scan_image.sh"), image, show=True)
 
 
 def main() -> None:
@@ -323,35 +348,34 @@ def main() -> None:
             flush=True,
         )
 
-    image = f"{settings.image}:{settings.commit}"
-    step("Building the image")
-    run(
-        "docker", "build", f"--file={ROOT / 'apps' / 'api' / 'Dockerfile'}",
-        f"--build-arg=GIT_COMMIT={settings.commit}", "--provenance=false",
-        f"--tag={image}", str(ROOT), show=True,
-    )  # fmt: skip
-    step("Checking the image")
-    run(str(SCRIPTS / "check_image.sh"), image, settings.commit, show=True)
-    step("Scanning the image")
-    run(str(SCRIPTS / "scan_image.sh"), image, show=True)
+    if not settings.worker:
+        print("::warning::WORKER_ENABLED is not true. Only the API is deployed.")
+    for service in settings.services:
+        build(settings, service)
 
     step("Signing in to Google Cloud")
     with signed_in(settings):
-        step("Pushing the image")
-        digest = push(settings, image)
-        shares = describe().shares
-        if sum(shares.values()) != 100:
+        step("Pushing the images")
+        sign_in_to_registry()
+        digests = {service: push(settings, service) for service in settings.services}
+        before = {service: describe(service).shares for service in settings.services}
+        if any(sum(shares.values()) != 100 for shares in before.values()):
             raise DeployError("can't tell which revision has the traffic now")
-        step("Starting the new version without traffic")
-        revision, url = deploy_without_traffic(digest)
-        smoke_test(url)
-        step(f"Sending the traffic to {revision}")
-        with restored_on_failure(shares):
-            run(*traffic_command({revision: 100}))
+        step("Starting the new versions without traffic")
+        revisions = {}
+        for service, digest in digests.items():
+            revisions[service], url = deploy_without_traffic(service, digest)
+            if service == API:
+                smoke_test(url)
+        with ExitStack() as undo:
+            for service, revision in revisions.items():
+                step(f"Sending the traffic to {revision}")
+                undo.enter_context(restored_on_failure(service, before[service]))
+                run(*traffic_command(service, {revision: 100}))
             if settings.public_url:
                 step("Checking the public site")
                 check_public_site(settings)
-    step(f"Done. {revision} runs commit {settings.commit}")
+    step(f"Done. {' and '.join(revisions.values())} run commit {settings.commit}")
 
 
 def stop(number: int, frame: FrameType | None) -> NoReturn:
