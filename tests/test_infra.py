@@ -17,6 +17,13 @@ BOOTSTRAP = INFRA / "bootstrap.sh"
 
 # Every resource that gives somebody access. A new one needs a change here too.
 ACCESS = {
+    "google_cloud_run_v2_service_iam_member.deployer_updates_worker",
+    "google_cloud_run_v2_service_iam_member.tasks_call_worker",
+    "google_cloud_tasks_queue_iam_member.api_adds_runs",
+    "google_secret_manager_secret_iam_member.worker_runtime",
+    "google_service_account_iam_member.api_uses_tasks_invoker",
+    "google_service_account_iam_member.deployer_uses_worker_runtime",
+    "google_service_account_iam_member.queue_uses_tasks_invoker",
     "google_artifact_registry_repository_iam_member.deployer",
     "google_cloud_run_v2_service_iam_member.deployer",
     "google_cloud_run_v2_service_iam_member.public",
@@ -25,6 +32,7 @@ ACCESS = {
     "google_service_account_iam_member.github_is_deployer",
 }
 ROLES = {
+    "roles/cloudtasks.enqueuer",
     "roles/artifactregistry.writer",
     "roles/iam.serviceAccountUser",
     "roles/iam.workloadIdentityUser",
@@ -71,15 +79,28 @@ def test_no_key_and_no_secret_value() -> None:
 
 
 def test_the_workflow_owns_the_image_and_the_traffic() -> None:
-    block = re.search(r"ignore_changes = \[\n(.*?)\n\s*\]", code(), re.DOTALL)
-    assert block
-    ignored = {item.strip() for item in block[1].split(",") if item.strip()}
-    assert ignored == {
-        "client",
-        "client_version",
-        "template[0].containers[0].image",
-        "traffic",
-    }
+    blocks = re.findall(r"ignore_changes = \[\n(.*?)\n\s*\]", code(), re.DOTALL)
+    assert len(blocks) == 2  # The API and the worker.
+    for block in blocks:
+        assert {item.strip() for item in block.split(",") if item.strip()} == {
+            "client",
+            "client_version",
+            "template[0].containers[0].image",
+            "traffic",
+        }
+
+
+def test_only_the_api_is_public() -> None:
+    assert code().count("allUsers") == 1
+    assert "allAuthenticatedUsers" not in code()
+    assert code().count('"INGRESS_TRAFFIC_ALL"') == 1
+
+
+def test_the_secrets_stay_within_the_free_six() -> None:
+    names = re.findall(
+        r'secret_id = each.key|toset\(\[("[a-z-]+", "[a-z-]+")\]\)', code()
+    )
+    assert sum(len(name.split(",")) for name in names if name) == 4
 
 
 def test_the_state_bucket_name_is_not_in_the_code() -> None:

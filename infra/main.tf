@@ -6,6 +6,7 @@ provider "google" {
 resource "google_project_service" "needed" {
   for_each = toset([
     "artifactregistry.googleapis.com",
+    "cloudtasks.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "run.googleapis.com",
@@ -16,7 +17,7 @@ resource "google_project_service" "needed" {
   disable_on_destroy = false
 }
 
-# The free tier has 0.5 GB, so only the two newest images stay.
+# The free tier has 0.5 GB, so only the two newest images of each service stay.
 resource "google_artifact_registry_repository" "images" {
   location               = var.region
   repository_id          = "nightshift"
