@@ -18,6 +18,7 @@ from kubectl import LabError
 from nightshift_core.label import IncidentKind, Label
 from nightshift_evals.dataset import Split as DataSplit
 from nightshift_evals.dataset import load_split
+from nightshift_faults.catalogue import Need
 from nightshift_faults.operations import Operation, Recorded
 from nightshift_faults.plan import Message, Place, Plan, Split, make_plan, slots
 from nightshift_recorder.outcome import Outcome, Reason
@@ -54,12 +55,19 @@ class World:
         self.broken = ""
         self.lock = threading.Lock()
         self.visits: list[str] = []
+        self.relies_on_cache = False
+        self.answers = 200
 
     # The stage
 
     def prepare(self, plan: Plan) -> None:
         if self.broken == "prepare":
             raise LabError("F07: deployment/payment: refused")
+
+    def rely_on_cache(self) -> None:
+        # Without the index a search is too slow to fill the cache with.
+        assert len(self.visits) > 500
+        self.relies_on_cache = True
 
     def do(self, operation: Operation) -> list[Change]:
         self.done.append((self.clock.now, operation))
@@ -121,7 +129,7 @@ class Shop:
     def request(self, method: str, path: str, *more: object, **named: object) -> Reply:
         with self.world.lock:
             self.world.visits.append(f"{method} {path} {more} {named}")
-        return Reply(200, {})
+        return Reply(self.world.answers, {})
 
 
 class Store:
@@ -352,3 +360,17 @@ def test_the_report_fails_only_if_the_recorder_did(
     else:
         main()
     assert f"Rejected: {1 if reason else 0} " in capsys.readouterr().out
+
+
+def test_the_cache_is_filled_while_searches_are_still_fast(tmp_path: Path) -> None:
+    pilot = [make_plan(Split.PILOT, 1, number) for number in range(24)]
+    plan = next(plan for plan in pilot if Need.HIDDEN_BY_CACHE in plan.needs)
+    world = World(plan)
+    assert record(recording(world, tmp_path)).reason is None
+    assert world.relies_on_cache
+
+    world = World(plan)
+    world.answers = 503
+    outcome = record(recording(world, tmp_path))
+    assert outcome.reason is Reason.CRASHED and "search failed" in outcome.detail
+    assert not world.relies_on_cache

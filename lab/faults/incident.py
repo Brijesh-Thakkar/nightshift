@@ -67,6 +67,7 @@ QUIET_AFTER_S = 90
 LAG_S = 20
 TRACE_PAUSE_S = 30
 WARM_THREADS = 3
+WARM_ATTEMPTS = 5
 STORES = {"prometheus": 9090, "loki": 3100, "jaeger": 16686}
 # Labels, outcomes and details. Never uploaded together with the bundles.
 PRIVATE = "private"
@@ -85,6 +86,7 @@ class Performer(Protocol):
     """The part of the stage that a recording needs."""
 
     def prepare(self, plan: Plan) -> None: ...
+    def rely_on_cache(self) -> None: ...
     def do(self, operation: Operation) -> list[Change]: ...
     def close(self) -> None: ...
 
@@ -144,6 +146,9 @@ class Recording:
         self.stage.prepare(plan)
         if Need.HIDDEN_BY_CACHE in plan.needs:
             self.warm_cache()
+            if self.problems:
+                raise self.problems[0]
+            self.stage.rely_on_cache()
         self.say("Wait until everything is normal")
         self.wait_until_normal()
 
@@ -216,8 +221,13 @@ class Recording:
         def work(mine: Sequence[str]) -> None:
             with self.doors.shop() as shop:
                 for text in mine:
-                    # Too slow once, and then it is in the cache or left to customers.
-                    shop.request("GET", f"/api/products?{_query(text)}")
+                    path = f"/api/products?{_query(text)}"
+                    # A search that failed isn't in the cache, and would be slow later.
+                    if not any(
+                        shop.request("GET", path).status == 200
+                        for _ in range(WARM_ATTEMPTS)
+                    ):
+                        raise LabError("a search failed again and again")
 
         threads = [
             threading.Thread(

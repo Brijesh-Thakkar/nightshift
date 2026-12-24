@@ -67,12 +67,15 @@ STREAM, GROUP, SET_ASIDE = "orders.events", "notifier", "orders.set_aside"
 BUILD = ROOT / ".cache" / "lab" / "build"
 PACKAGE = Path("lab/services/src/nightshift_shop")
 INDEX = f"CREATE INDEX {SEARCH_INDEX} ON catalog.products USING gin (search)"
-OLD_COPIES = 300  # 600,000 old products, about 150 MB.
+OLD_COPIES = 600  # 1,200,000 old products, about 300 MB.
+# Their names are numbers, so that no search finds them: the shop can't show their IDs.
+# Without the index, Postgres still has to look at each one.
 OLD_PRODUCTS = f"""
 INSERT INTO catalog.products
   (product_id, name, category, description, price_minor, currency)
 SELECT 'Z' || lpad(copy::text, 4, '0') || substr(product_id, 2),
-  name, category, description, price_minor, currency
+  'item ' || copy || ' size ' || substr(product_id, 2), 'season ' || copy, description,
+  price_minor, currency
 FROM catalog.products, generate_series(1, {OLD_COPIES}) AS copy
 WHERE product_id LIKE 'P%'
 """  # noqa: S608  (constant text)
@@ -189,6 +192,10 @@ class Stage:
 
     # Before the recording
 
+    def rely_on_cache(self) -> None:
+        """Take the index away once the cache is full. Nobody notices until it isn't."""
+        self.psql(f"DROP INDEX catalog.{SEARCH_INDEX}")
+
     def prepare(self, plan: Plan) -> None:
         rng = random.Random(plan.seed * 1000 + plan.number)  # noqa: S311
         self.network.check()
@@ -203,9 +210,11 @@ class Stage:
         self.versions = new_versions(rng, releases)
         self.build({r: v for r, v in self.versions.items() if r.published})
         if plan.old_products:
-            self.psql(OLD_PRODUCTS)
-        if Need.HIDDEN_BY_CACHE in plan.needs:
+            # Building the index at the end is much faster than adding each product.
             self.psql(f"DROP INDEX catalog.{SEARCH_INDEX}")
+            self.psql(OLD_PRODUCTS)
+            self.psql(INDEX)
+        if Need.HIDDEN_BY_CACHE in plan.needs:
             self.set_directly(ComponentId.CATALOG, {"SHOP_CACHE_TTL_S": "43200"})
         self.psql("VACUUM ANALYZE catalog.products")
         if Need.UNTRIED_FALLBACK in plan.needs:
@@ -297,8 +306,8 @@ class Stage:
         if isinstance(operation, Recorded):
             return self.change(operation, self.log(operation.role))
         match operation:
-            case Delay(caller, callee, milliseconds):
-                self.network.delay(caller, callee, milliseconds)
+            case Delay(caller, callee, milliseconds, spread):
+                self.network.delay(caller, callee, milliseconds, spread)
             case Reset(caller, callee, share):
                 self.network.reset(caller, callee, share)
             case BlockNames(service, share):
