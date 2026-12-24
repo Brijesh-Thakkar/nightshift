@@ -20,6 +20,7 @@ from nightshift_telemetry.answer import Answer, Status, compact, render
 from nightshift_telemetry.backend import TelemetryBackend
 from nightshift_telemetry.bundle import open_bundle
 from nightshift_telemetry.safe import SafeTelemetry
+from nightshift_telemetry.signals import observe
 from nightshift_telemetry.tools import (
     logs,
     metrics,
@@ -29,7 +30,7 @@ from nightshift_telemetry.tools import (
     traces,
 )
 from nightshift_telemetry.tools.incident import ArgumentError, Incident, NoArguments
-from nightshift_telemetry.triage import Triage, triage
+from nightshift_telemetry.triage import Observed, Triage, triage
 
 MAX_ARGUMENTS = 4096  # Characters of JSON.
 MAX_PROBLEMS = 3
@@ -147,6 +148,19 @@ class Toolbox:
     def triage(self) -> Triage:
         return triage(self._incident.telemetry)
 
+    def observe(self) -> Observed:
+        """Say which components were abnormal, for code that checks a diagnosis."""
+        return observe(self._incident)
+
+    def restore(self, evidence: Evidence) -> None:
+        """Put back a call from before a restart, so that it isn't run again."""
+        if evidence.evidence_id != self._next_id():
+            raise ValueError(f"{evidence.evidence_id} is not the next evidence ID")
+        self._calls[evidence.tool, evidence.arguments] = evidence
+
+    def _next_id(self) -> str:
+        return f"ev_{len(self._calls) + 1:03}"
+
     def call(self, tool: str, arguments: Mapping[str, object]) -> ToolResult:
         """Run a tool. A wrong call gives a short error that lists what is valid."""
         try:
@@ -159,7 +173,7 @@ class Toolbox:
         except ArgumentError as error:
             return ToolResult(content=compact({"error": str(error)}))
         evidence = Evidence(
-            evidence_id=f"ev_{len(self._calls) + 1:03}",
+            evidence_id=self._next_id(),
             tool=tool,
             arguments=stored,
             status=answer.status,
