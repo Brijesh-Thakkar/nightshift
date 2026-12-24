@@ -1,8 +1,9 @@
 """Settings from NIGHTSHIFT_API_* environment variables."""
 
 import re
+from typing import Annotated, Self
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from nightshift_runs.service_settings import (
@@ -29,6 +30,20 @@ class Settings(ServiceSettings):
     # rotation. docs/edge-signature.md has the steps.
     edge_hmac_key: SecretStr
     edge_hmac_previous_key: SecretStr | None = None
+    # Where runs go. Without all three, nobody can start one, and the rest works.
+    task_queue: (
+        Annotated[
+            str,
+            Field(
+                pattern=r"^projects/[a-z0-9-]+/locations/[a-z0-9-]+/queues/[a-z0-9-]+$"
+            ),
+        ]
+        | None
+    ) = None
+    worker_url: Annotated[str, Field(pattern=r"^https://[a-z0-9.-]+$")] | None = None
+    task_account: Annotated[str, Field(pattern=r"^[a-z0-9-]+@[a-z0-9.-]+$")] | None = (
+        None
+    )
 
     @field_validator("edge_hmac_key", "edge_hmac_previous_key")
     @classmethod
@@ -38,6 +53,13 @@ class Settings(ServiceSettings):
         ):
             raise ValueError("must be 32 bytes, written as 64 hex characters")
         return value
+
+    @model_validator(mode="after")
+    def know_the_whole_queue(self) -> Self:
+        parts = (self.task_queue, self.worker_url, self.task_account)
+        if any(parts) and not all(parts):
+            raise ValueError("task_queue, worker_url and task_account belong together")
+        return self
 
     def edge_keys(self) -> tuple[bytes, ...]:
         """Return the accepted signing keys, the current one first."""
