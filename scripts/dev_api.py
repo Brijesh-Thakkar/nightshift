@@ -3,7 +3,7 @@
 import secrets
 import signal
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from types import FrameType
 from typing import NoReturn
@@ -11,11 +11,17 @@ from typing import NoReturn
 import uvicorn
 from api_database import create_api_database, migrate
 from fastapi import FastAPI
-from local_postgres import STOP_SIGNALS, local_postgres, remove_leftovers
+from local_postgres import (
+    STOP_SIGNALS,
+    LocalPostgres,
+    local_postgres,
+    remove_leftovers,
+)
 from pydantic import SecretStr
 
 from nightshift_api.app import create_app
 from nightshift_api.settings import Environment, Settings
+from nightshift_api.task_queue import TaskQueue
 from nightshift_runs.logs import configure_logging
 
 HOST = "127.0.0.1"
@@ -60,7 +66,9 @@ def serve(app: FastAPI) -> None:
 
 
 @contextmanager
-def local_api(key: str) -> Iterator[FastAPI]:
+def local_api(
+    key: str, make_queue: Callable[[LocalPostgres, str], TaskQueue] | None = None
+) -> Iterator[FastAPI]:
     """Build the API on a new database, which is deleted at the end."""
     with local_postgres() as server:
         create_api_database(server, DATABASE)
@@ -70,7 +78,8 @@ def local_api(key: str) -> Iterator[FastAPI]:
             database_url=SecretStr(server.url("nightshift_api", DATABASE)),
             edge_hmac_key=SecretStr(key),
         )
-        yield create_app(settings)
+        queue = make_queue(server, DATABASE) if make_queue else None
+        yield create_app(settings, queue)
 
 
 def main() -> None:

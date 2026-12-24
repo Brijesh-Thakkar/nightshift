@@ -172,7 +172,7 @@ build:
 
 .PHONY: dev
 dev: require-uv build
-	$(RUN) python scripts/dev.py
+	PYTHONPATH=tests $(RUN) python scripts/dev.py
 
 .PHONY: shop
 shop: require-uv

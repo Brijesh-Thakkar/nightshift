@@ -124,7 +124,7 @@ def test_a_run_from_start_to_end(
     done = read(app, path)[0].json()
     assert done["state"] == "completed"
     assert done["result"]["spent"]["seconds"] == 1.5
-    assert done["answer"]["faults"][0]["description"] == MARKER
+    assert MARKER in done["answer"]["faults"][0]["description"]
 
 
 @pytest.mark.parametrize("state", ["queued", "running", "verifying"])

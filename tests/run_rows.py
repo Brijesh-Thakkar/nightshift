@@ -25,7 +25,7 @@ ANSWER = {
         {
             "component_id": "inventory",
             "fault_type": "config",
-            "description": MARKER,
+            "description": f"A made-up answer, {MARKER}",
             "onset": "2026-12-21T10:05:00Z",
         }
     ],
