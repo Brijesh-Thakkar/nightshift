@@ -204,7 +204,7 @@ export interface components {
         readonly Address: string;
         /**
          * Alert
-         * @description `observed` and `target` are in percent for success, and in ms for latency.
+         * @description `observed` and `target` are in ms for latency, and in percent for the others.
          */
         readonly Alert: {
             readonly schema_version: components["schemas"]["SchemaVersion"];
@@ -422,10 +422,10 @@ export interface components {
         };
         /**
          * Objective
-         * @description The service-level objectives from LAB-06.
+         * @description The service-level objectives: two from LAB-06, and one for notifications.
          * @enum {string}
          */
-        readonly Objective: "checkout_success" | "gateway_p95_latency";
+        readonly Objective: "checkout_success" | "gateway_p95_latency" | "order_notification";
         /**
          * PropagationEdge
          * @description The problem spread from `source` to `target`. Every edge needs evidence.
