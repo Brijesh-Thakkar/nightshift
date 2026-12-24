@@ -23,6 +23,7 @@ from nightshift_faults.operations import (
     Delay,
     DropConnections,
     EndTransactions,
+    ExpireCached,
     HoldRows,
     Migrate,
     MoveEvent,
@@ -200,7 +201,7 @@ def _growing_memory(target: ComponentId, severity: float, gradual: bool) -> Caus
 def _small_store(target: ComponentId, severity: float, gradual: bool) -> Cause:
     return Cause(
         "F03", target, severity,
-        levels=((SetStoreMemory(round(between(0.3, 0.1, severity), 2)),),),
+        levels=((SetStoreMemory(round(between(0.15, 0.05, severity), 2)),),),
         fix=(Restore(target),),
         accepted=(_revert(target),),
         paths=((REDIS, CATALOG, GATEWAY),),
@@ -468,7 +469,7 @@ def _short_cache(target: ComponentId, severity: float, gradual: bool) -> Cause:
     values = {"SHOP_CACHE_TTL_S": f"{seconds}", "SHOP_CACHE_JITTER": "0"}
     return Cause(
         "F20", target, severity,
-        levels=((SetValues(target, values),),),
+        levels=((SetValues(target, values), ExpireCached(45)),),
         fix=(Restore(target),),
         accepted=(_revert(target),),
         paths=ROUTES[target],

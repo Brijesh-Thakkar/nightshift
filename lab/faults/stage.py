@@ -39,6 +39,7 @@ from nightshift_faults.operations import (
     Delay,
     DropConnections,
     EndTransactions,
+    ExpireCached,
     HoldRows,
     Migrate,
     MoveEvent,
@@ -67,14 +68,18 @@ STREAM, GROUP, SET_ASIDE = "orders.events", "notifier", "orders.set_aside"
 BUILD = ROOT / ".cache" / "lab" / "build"
 PACKAGE = Path("lab/services/src/nightshift_shop")
 INDEX = f"CREATE INDEX {SEARCH_INDEX} ON catalog.products USING gin (search)"
-OLD_COPIES = 600  # 1,200,000 old products, about 300 MB.
+EXPIRE = (
+    "for i, key in ipairs(redis.call('KEYS', 'catalog:*')) do"
+    " redis.call('EXPIRE', key, 1 + i % ARGV[1]) end"
+)
+OLD_COPIES = 1500  # Three million old products.
 # Their names are numbers, so that no search finds them: the shop can't show their IDs.
 # Without the index, Postgres still has to look at each one.
 OLD_PRODUCTS = f"""
 INSERT INTO catalog.products
   (product_id, name, category, description, price_minor, currency)
 SELECT 'Z' || lpad(copy::text, 4, '0') || substr(product_id, 2),
-  'item ' || copy || ' size ' || substr(product_id, 2), 'season ' || copy, description,
+  'item ' || copy || ' size ' || substr(product_id, 2), 'season ' || copy, '-',
   price_minor, currency
 FROM catalog.products, generate_series(1, {OLD_COPIES}) AS copy
 WHERE product_id LIKE 'P%'
@@ -133,7 +138,7 @@ class Stage:
 
     def psql(self, sql: str, user: str = "postgres") -> str:
         command = self.psql_command(user)
-        return self.kubectl.run(*command, stdin=sql, timeout=180)
+        return self.kubectl.run(*command, stdin=sql, timeout=480)
 
     def psql_in_background(self, sql: str, user: str) -> None:
         process = subprocess.Popen(  # noqa: S603  (fixed program, no shell)
@@ -308,6 +313,8 @@ class Stage:
         match operation:
             case Delay(caller, callee, milliseconds, spread):
                 self.network.delay(caller, callee, milliseconds, spread)
+            case ExpireCached(seconds):
+                self.redis("EVAL", EXPIRE, "0", str(seconds))
             case Reset(caller, callee, share):
                 self.network.reset(caller, callee, share)
             case BlockNames(service, share):

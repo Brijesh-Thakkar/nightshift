@@ -22,6 +22,7 @@ from nightshift_core.components import ComponentId as C
 from nightshift_faults.catalogue import TYPES, Cause, Need
 from nightshift_faults.operations import (
     Damage,
+    ExpireCached,
     Recorded,
     Release,
     SendEvent,
@@ -282,3 +283,12 @@ def test_an_image_is_built_from_the_patched_files(name: str, tmp_path: Path) -> 
     PATCHES[name].apply(tmp_path / "lab/services/src/nightshift_shop", 5)
     assert (tmp_path / "uv.lock").is_file()
     assert (tmp_path / "lab/services/Dockerfile.dockerignore").is_file()
+
+
+def test_only_the_catalogs_old_entries_run_out(
+    cluster: Cluster, stage: TestStage
+) -> None:
+    """Carts and the stream of orders live in the same Redis."""
+    assert stage.do(ExpireCached(45)) == []
+    [command] = [line for line in stage.store if line.startswith("EVAL")]
+    assert "'catalog:*'" in command and command.endswith(" 0 45")

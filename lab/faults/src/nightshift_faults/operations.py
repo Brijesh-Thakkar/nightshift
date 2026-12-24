@@ -124,6 +124,17 @@ class Delay(Operation):
 
 
 @dataclass(frozen=True)
+class ExpireCached(Operation):
+    """Let what the catalog cached long ago run out, spread over the next seconds.
+
+    A lifetime counts from the moment an entry is stored. So another setting changes
+    nothing for the entries that are there, and a recording can't wait for them.
+    """
+
+    seconds: int
+
+
+@dataclass(frozen=True)
 class Reset(Operation):
     """Reset a share of the connections between two components."""
 
