@@ -19,7 +19,7 @@ from run_rows import INCIDENT, add_incident, add_run, connect, set_switch
 from starlette.testclient import TestClient
 from worker_script import ACCOUNT, AUDIENCE, MARK, StandInGoogle, write_incident
 
-from nightshift_runs.limits import RUN_COST_NANO
+from nightshift_runs.limits import RUN_COST_NANO, RUN_REQUESTS
 from nightshift_runs.service_settings import Environment
 from nightshift_worker import supervisor
 from nightshift_worker.app import create_app
@@ -41,13 +41,14 @@ class Lab:
     mark: Path
     bundle: Path
 
-    def new_run(self) -> str:
+    def new_run(self, requests: int = RUN_REQUESTS) -> str:
         run_id = add_run(self.postgres, self.database)
         with connect(self.postgres, "api", self.database) as api:
             api.execute(
-                "INSERT INTO budget_ledger (run_id, day, reserved_nano) "
-                "VALUES (%s, (now() AT TIME ZONE 'UTC')::date, %s)",
-                (run_id, RUN_COST_NANO),
+                "INSERT INTO budget_ledger "
+                "(run_id, day, reserved_nano, reserved_requests) "
+                "VALUES (%s, (now() AT TIME ZONE 'UTC')::date, %s, %s)",
+                (run_id, RUN_COST_NANO, requests),
             )
         return run_id
 
@@ -97,6 +98,9 @@ def lab(
         task_account=ACCOUNT,
         bundle_folder=bundle.parent,
         pins_file=worker_script.write_pins(tmp_path / "pins.json", pins),
+        # Many runs share this database, and none of them should wait for the others.
+        llm_requests_per_minute=10_000,
+        llm_tokens_per_minute=100_000_000,
     )
     yield Lab(postgres, database, settings, tmp_path / "calls", bundle)
     set_switch(postgres, database, on=False)
@@ -332,6 +336,13 @@ def test_a_slow_database_only_delays_the_run(lab: Lab) -> None:
     assert outcomes == ["done"]
     assert lab.row(run_id)[0] == "completed"
     assert lab.calls() == CALLS
+
+
+def test_a_run_makes_no_more_requests_than_were_set_aside(lab: Lab) -> None:
+    run_id = lab.new_run(requests=2)
+    assert lab.deliver(worker_script.good, run_id) == "done"
+    assert lab.row(run_id)[:2] == ("budget_exhausted", None)
+    assert lab.calls() == 2
 
 
 def test_logs_and_traces_hold_no_content(

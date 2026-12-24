@@ -35,6 +35,7 @@ from nightshift_worker.bundles import (
 )
 from nightshift_worker.database import Connection, Database, DatabaseDown
 from nightshift_worker.lease import Lease, LeaseLost, end, end_without_result
+from nightshift_worker.pace import DatabasePace
 from nightshift_worker.publish import Publisher
 from nightshift_worker.settings import Settings
 from nightshift_worker.spans import StepSpans
@@ -136,9 +137,16 @@ def _run(job: Job, database: Database) -> Exit:
                     model=gateway.model,
                     saved=StepSpans(tracer, trace.set_span_in_context(span)),
                 )
-                result = investigate(
-                    NIGHTSHIFT, gateway, toolbox, store, lease.run_id, limits=limits
+                pace = DatabasePace(
+                    database,
+                    lease,
+                    requests=job.settings.llm_requests_per_minute,
+                    tokens=job.settings.llm_tokens_per_minute,
                 )
+                result = investigate(
+                    NIGHTSHIFT, gateway, toolbox, store, lease.run_id,
+                    limits=limits, pace=pace,
+                )  # fmt: skip
                 state, reason = ENDS[result.stop]
                 span.set_attributes(
                     {tracing.STATE: state.value, tracing.COST: result.spent.cost_nano}
