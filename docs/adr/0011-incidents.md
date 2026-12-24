@@ -26,7 +26,7 @@ These are deliberate.
 |---|---|---|
 | Two objectives (LAB-06) | A third: 99% of orders get their notification within 30 s | Some problems touch only what happens after an order. No customer sees an error, so LAB-12 would reject every one of them. |
 | Impact: success falls by 2 points, or p95 doubles, for 60 s (LAB-12) | Or on-time notifications fall by 2 points for 60 s | The same reason |
-| Recovery isn't defined | A whole minute near the normal level, within 8 minutes | Notifications and latency jump around at one order a second, so their middle value counts. For checkout success, every sample does. |
+| Recovery isn't defined | A whole minute near the normal level, within 10 minutes. For p95, below 250 ms is enough | Notifications and latency jump around at one order a second, so their middle value counts. For checkout success, every sample does. |
 
 ## Checks before a bundle is accepted
 

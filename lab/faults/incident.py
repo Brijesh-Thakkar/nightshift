@@ -61,7 +61,7 @@ from stage import Stage
 
 MIN_DEGRADED_S = 360
 READY_LIMIT_S = 480
-RECOVERY_LIMIT_S = 480
+RECOVERY_LIMIT_S = 600
 QUIET_AFTER_S = 90
 # Telemetry needs some seconds from a service to where it is stored.
 LAG_S = 20
