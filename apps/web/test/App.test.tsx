@@ -81,6 +81,9 @@ test("says what NightShift is and that only the foundation exists", async () => 
   );
   expect(screen.getByText("Phase 0: foundation only")).toBeDefined();
   expect(screen.getByText(/^NightShift will investigate/)).toBeDefined();
+  expect(
+    screen.getByText(/Google may use the text .* All of it is synthetic/),
+  ).toBeDefined();
 });
 
 test.each(NAMES)("describes the state in words: %s", async (name) => {

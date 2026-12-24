@@ -1,12 +1,20 @@
 [project]
 name = "nightshift-worker"
 version = "0.0.0"
-description = "Entry point that runs or resumes one investigation."
+description = "Private service that runs or resumes one investigation."
 requires-python = "==3.15.*"
 dependencies = [
+  "google-auth>=2.63.7",
+  "httpx2>=2.18.1",
   "nightshift-core",
+  "nightshift-runs",
   "nightshift-telemetry",
   "nightshift-agent",
+  "psycopg[binary]>=3.3.10",
+  "pydantic>=2.14.4",
+  "pydantic-settings>=2.16.4",
+  "starlette>=1.10.0",
+  "uvicorn>=0.57.0",
 ]
 
 [build-system]
@@ -15,5 +23,6 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 nightshift-core = { workspace = true }
+nightshift-runs = { workspace = true }
 nightshift-telemetry = { workspace = true }
 nightshift-agent = { workspace = true }

@@ -14,9 +14,12 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import dev
+import export_run
 import pytest
+from deploy import newest_migration
 from local_postgres import (
     CACHE,
     ROOT,
@@ -191,7 +194,7 @@ def test_the_site_works_from_page_to_database(tmp_path: Path) -> None:
             "version": "0.0.0",
             "commit": "dev",
             "database": "ok",
-            "schema_revision": "0001",
+            "schema_revision": newest_migration(),
         }
         assert (status, headers["x-content-type-options"]) == (200, "nosniff")
         # Without the Worker's signature, the API refuses the same request.
@@ -212,6 +215,105 @@ def test_the_site_works_from_page_to_database(tmp_path: Path) -> None:
     assert not re.search(r"[0-9a-f]{64}", log.read_text()), "a key was printed"
 
 
+def start_run(body: object, **headers: str) -> tuple[int, dict[str, Any]]:
+    connection = http.client.HTTPConnection("127.0.0.1", SITE_PORT, timeout=20)
+    try:
+        connection.request(
+            "POST",
+            "/api/v1/runs",
+            json.dumps(body),
+            {
+                "Origin": f"http://127.0.0.1:{SITE_PORT}",
+                "Content-Type": "application/json",
+                "Idempotency-Key": str(uuid.uuid4()),
+                **headers,
+            },
+        )
+        response = connection.getresponse()
+        return response.status, json.loads(response.read())
+    finally:
+        connection.close()
+
+
+def test_a_visitor_runs_an_investigation(tmp_path: Path) -> None:
+    """From the page's request to the true answer, through every real service."""
+    before, log = folders(), tmp_path / "log"
+    with running("dev", log) as (command, marker):
+        wait_for(
+            lambda: command.poll() is not None or answers(*COMMANDS["dev"]), "the site"
+        )
+        assert command.poll() is None, log.read_text()
+        listed = json.loads(request(SITE_PORT, "/api/v1/incidents")[2])
+        assert listed["live"] == "open"
+        assert "answer" not in json.dumps(listed)
+        [incident] = listed["incidents"]
+
+        wish = {"incident_id": incident["id"], "turnstile_token": "t1"}
+        failed = {**wish, "turnstile_token": "fail"}
+        assert start_run(failed)[1]["code"] == "challenge_failed"
+        status, started = start_run(wish)
+        assert status == 202, (started, log.read_text())
+        assert start_run({**wish, "turnstile_token": "t2"})[1]["code"] == (
+            "already_running"
+        )
+
+        path, after, kinds = f"/api/v1/runs/{started['id']}", 0, []
+        deadline = time.monotonic() + 90
+        while True:
+            page = json.loads(request(SITE_PORT, f"{path}/events?after={after}")[2])
+            for event in page["events"]:
+                after = event["number"]
+                kinds.append(event["event"]["kind"])
+            run = json.loads(request(SITE_PORT, path)[2])
+            if run["finished_at"] is None:
+                assert run["answer"] is None
+            elif page["state"] == "completed" and not page["more"]:
+                break
+            assert time.monotonic() < deadline, log.read_text()
+            time.sleep(0.2)
+        assert run["state"] == "completed"
+        assert run["result"]["verification"] == "verified"
+        assert run["answer"]["faults"][0]["component_id"] == "inventory"
+        assert kinds[0] == "run_started"
+        assert kinds.count("answer_checked") == 2
+
+        # The finished run can be saved, exactly as a visitor saw it.
+        site = f"http://127.0.0.1:{SITE_PORT}"
+        with pytest.raises(export_run.ExportError, match="real site"):
+            export_run.main([site, started["id"]])
+        saved = tmp_path / "recorded"
+        export_run.main([site, started["id"], "--folder", str(saved)])
+        recorded = json.loads((saved / f"{started['id']}.json").read_text())
+        assert recorded["mode"] == "recorded"
+        assert recorded["run"] == run
+        assert [event["event"]["kind"] for event in recorded["events"]] == kinds
+        stop_and_check(command, marker, before, signal.SIGINT, log)
+    # Both services wrote to one trace, and nobody wrote down any content.
+    text = log.read_text()
+    spans = [json.loads(x)["span"] for x in text.splitlines() if '"span"' in x]
+    assert {span["service"] for span in spans} == {
+        "nightshift-api", "nightshift-worker",
+    }  # fmt: skip
+    assert {span["trace_id"] for span in spans} == {started["id"][4:]}
+    assert "Checkout success" not in text
+
+
+def test_stops_cleanly_in_the_middle_of_a_run(tmp_path: Path) -> None:
+    before, log = folders(), tmp_path / "log"
+    with running("dev", log) as (command, marker):
+        wait_for(
+            lambda: command.poll() is not None or answers(*COMMANDS["dev"]), "the site"
+        )
+        status, started = start_run({"incident_id": "inc_0001", "turnstile_token": "t"})
+        assert status == 202, log.read_text()
+        path = f"/api/v1/runs/{started['id']}"
+        wait_for(
+            lambda: json.loads(request(SITE_PORT, path)[2])["state"] == "running",
+            "the run",
+        )
+        stop_and_check(command, marker, before, signal.SIGINT, log)
+
+
 def test_the_local_worker_never_gets_the_production_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -223,7 +325,10 @@ def test_the_local_worker_never_gets_the_production_address(
     dev.start_worker(Path("node"), "not a key")
     [command] = started
     values = [command[i + 1] for i, word in enumerate(command) if word == "--var"]
-    assert values == [f"API_ORIGIN:http://127.0.0.1:{API_PORT}"]
+    assert values == [
+        f"API_ORIGIN:http://127.0.0.1:{API_PORT}",
+        "TURNSTILE_ORIGIN:http://127.0.0.1:8002",
+    ]
 
 
 @pytest.fixture

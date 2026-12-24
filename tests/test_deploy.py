@@ -23,8 +23,14 @@ REPOSITORY = "us-east1-docker.pkg.dev/example-project/nightshift/api"
 DIGEST = f"{REPOSITORY}@sha256:{'ab' * 32}"
 TAGGED = "https://candidate---api-abc123-ue.a.run.app"
 SITE = "https://site.example.test"
+HEAD = deploy.newest_migration()
 OLD, NEW = "api-00001-old", "api-00002-new"
 ID_TOKEN, ACCESS_TOKEN = "github-token-marker", "google-token-marker"  # noqa: S105
+WORKER_REPOSITORY = "us-east1-docker.pkg.dev/example-project/nightshift/worker"
+WORKER_DIGEST = f"{WORKER_REPOSITORY}@sha256:{'cd' * 32}"
+WORKER_OLD, WORKER_NEW = "worker-00001-old", "worker-00002-new"
+WORKER_SHIFT = f"--to-revisions={WORKER_NEW}=100"
+WORKER_RESTORE = f"--to-revisions={WORKER_OLD}=100"
 SHIFT = f"--to-revisions={NEW}=100"
 RESTORE = f"--to-revisions={OLD}=100"
 
@@ -45,11 +51,23 @@ AFTER = service(
 )
 
 
+WORKER_BEFORE = service({"revisionName": WORKER_OLD, "percent": 100})
+WORKER_AFTER = service(
+    {"revisionName": WORKER_OLD, "percent": 100},
+    {
+        "revisionName": WORKER_NEW,
+        "tag": "candidate",
+        "url": "https://candidate---worker-abc123-ue.a.run.app",
+    },
+    image=WORKER_DIGEST,
+)
+
+
 def answer(status: int, body: object) -> str:
     return f"{json.dumps(body)}\n{status}"
 
 
-def site(commit: str = COMMIT, database: str = "ok", revision: object = "0001") -> str:
+def site(commit: str = COMMIT, database: str = "ok", revision: object = HEAD) -> str:
     return answer(
         200,
         {
@@ -67,6 +85,13 @@ def gcloud(**changes: Rule) -> list[Rule]:
         "config": Rule("^iam workload-identity-pools create-cred-config "),
         "login": Rule("^auth login "),
         "token": Rule("^auth print-access-token", f"{ACCESS_TOKEN}\n"),
+        "worker before": Rule("^run services describe worker ", WORKER_BEFORE, times=1),
+        "worker deploy": Rule("^run deploy worker "),
+        "worker after": Rule("^run services describe worker ", WORKER_AFTER),
+        "worker shift": Rule(f"^run services update-traffic worker .*{WORKER_SHIFT}"),
+        "worker restore": Rule(
+            f"^run services update-traffic worker .*{WORKER_RESTORE}"
+        ),
         "before": Rule("^run services describe api ", BEFORE, times=1),
         "deploy": Rule("^run deploy api "),
         "after": Rule("^run services describe api ", AFTER),
@@ -82,6 +107,9 @@ def docker(**changes: Rule) -> list[Rule]:
         "build": Rule("^build "),
         "login": Rule("^login ", reads_input=True),
         "push": Rule("^push "),
+        "worker digest": Rule(
+            f"^image inspect .*{WORKER_REPOSITORY}:", f"{WORKER_DIGEST}\n"
+        ),
         "digest": Rule("^image inspect ", f"other@sha256:{'00' * 32}\n{DIGEST}\n"),
     }
     assert set(changes) <= set(rules)
@@ -116,6 +144,7 @@ def fakes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakePrograms:
         "GCP_PROJECT_ID": "example-project",
         "GCP_SIGN_IN_PROVIDER": PROVIDER,
         "PUBLIC_URL": SITE,
+        "WORKER_ENABLED": "true",
         "ACTIONS_ID_TOKEN_REQUEST_URL": "https://token.example.test/id?api-version=2",
         "ACTIONS_ID_TOKEN_REQUEST_TOKEN": ID_TOKEN,
     }.items():
@@ -155,21 +184,27 @@ def test_a_good_deploy_runs_in_order(
     deploy.main()
     order = [
         f"curl .*{SITE}",
-        "docker build",
-        f"check_image.sh {REPOSITORY}:{COMMIT} {COMMIT}",
+        f"check_image.sh worker {WORKER_REPOSITORY}:{COMMIT} {COMMIT}",
+        f"scan_image.sh {WORKER_REPOSITORY}:{COMMIT}",
+        f"check_image.sh api {REPOSITORY}:{COMMIT} {COMMIT}",
         f"scan_image.sh {REPOSITORY}:{COMMIT}",
         "create-cred-config",
         "auth login",
         "docker push",
+        "run deploy worker",
         "run deploy api",
         f"{TAGGED}/health",
         f"{TAGGED}/api/v1/status",
+        WORKER_SHIFT,
         SHIFT,
     ]
     places = [position(fakes, part.replace("curl .*", "")) for part in order]
     assert places == sorted(places)
     assert SITE in texts(fakes)[-1]
     assert not called(fakes, RESTORE)
+    assert not called(fakes, WORKER_RESTORE)
+    # Nobody but the queue can call the worker, so nothing here tries to.
+    assert not called(fakes, "---worker-")
     assert_signed_out(fakes)
     output = "".join(capfd.readouterr())
     assert ID_TOKEN not in output
@@ -178,12 +213,29 @@ def test_a_good_deploy_runs_in_order(
 
 def test_deploys_by_digest_without_traffic(fakes: FakePrograms) -> None:
     deploy.main()
-    command = next(
+    commands = [
         call for call in fakes.calls("gcloud") if call[1:3] == ["run", "deploy"]
-    )
-    assert f"--image={DIGEST}" in command
-    assert "--no-traffic" in command
-    assert "--tag=candidate" in command
+    ]
+    assert [command[3] for command in commands] == ["worker", "api"]
+    for command, digest in zip(commands, (WORKER_DIGEST, DIGEST), strict=True):
+        assert f"--image={digest}" in command
+        assert "--no-traffic" in command
+        assert "--tag=candidate" in command
+
+
+@pytest.mark.parametrize("value", [None, "", "false"])
+def test_without_a_worker_only_the_api_is_deployed(
+    fakes: FakePrograms, monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    """Until OpenTofu has made the worker, the site must still get its updates."""
+    if value is None:
+        monkeypatch.delenv("WORKER_ENABLED")
+    else:
+        monkeypatch.setenv("WORKER_ENABLED", value)
+    deploy.main()
+    assert called(fakes, SHIFT)
+    assert not called(fakes, "nightshift/worker")
+    assert not any("worker" in call for call in fakes.calls("gcloud"))
 
 
 def test_signs_in_with_a_short_lived_token(fakes: FakePrograms) -> None:
@@ -215,6 +267,14 @@ BEFORE_TRAFFIC = {
     "scan fails": ("scan_image.sh", [Rule("", code=1)]),
     "sign-in fails": ("gcloud", gcloud(login=Rule("^auth login ", code=1))),
     "deploy fails": ("gcloud", gcloud(deploy=Rule("^run deploy ", code=1))),
+    "worker fails": (
+        "gcloud",
+        gcloud(**{"worker deploy": Rule("^run deploy worker ", code=1)}),
+    ),
+    "no worker": (
+        "gcloud",
+        gcloud(**{"worker before": Rule("describe worker", code=1)}),
+    ),
     "no service": ("gcloud", gcloud(before=Rule("services describe", code=1))),
     "not healthy": ("curl", curl(health=Rule(f"{TAGGED}/health$", answer(500, {})))),
     "hello image": ("curl", curl(health=Rule(f"{TAGGED}/health$", "<html>\n200"))),
@@ -233,7 +293,7 @@ def test_a_failure_before_the_shift_moves_no_traffic(
     program, rules = BEFORE_TRAFFIC[name]
     fakes.add(program, *rules)
     fails(fakes, ".")
-    assert not called(fakes, SHIFT)
+    assert not called(fakes, "update-traffic")
     if name in ("build fails", "image check fails", "scan fails"):
         assert not called(fakes, "create-cred-config")
         assert not called(fakes, "docker push")
@@ -254,12 +314,24 @@ def test_a_failure_after_the_shift_restores_the_old_revision(
     fakes.add("curl", *curl(public=Rule(f"{SITE}/api/v1/status$", AFTER_SHIFT[name])))
     fails(fakes, "public site")
     assert position(fakes, SHIFT) < position(fakes, RESTORE)
+    # Both go back, so an old API never talks to a new worker for long.
+    assert position(fakes, RESTORE) < position(fakes, WORKER_RESTORE)
 
 
 def test_a_failed_shift_is_also_undone(fakes: FakePrograms) -> None:
     fakes.add("gcloud", *gcloud(shift=Rule(SHIFT, code=1)))
     fails(fakes, ".")
     assert called(fakes, RESTORE)
+    assert called(fakes, WORKER_RESTORE)
+
+
+def test_a_failed_shift_of_the_worker_leaves_the_api_alone(
+    fakes: FakePrograms,
+) -> None:
+    fakes.add("gcloud", *gcloud(**{"worker shift": Rule(WORKER_SHIFT, code=1)}))
+    fails(fakes, ".")
+    assert called(fakes, WORKER_RESTORE)
+    assert not called(fakes, SHIFT)
 
 
 def test_a_split_is_restored_as_it_was(fakes: FakePrograms) -> None:
@@ -311,7 +383,8 @@ def test_stops_if_the_live_schema_cannot_be_read(fakes: FakePrograms) -> None:
 
 
 def test_reads_the_newest_migration() -> None:
-    assert deploy.newest_migration() == "0001"
+    files = sorted(path.name for path in deploy.MIGRATIONS.glob("0*.py"))
+    assert deploy.newest_migration() == files[-1].partition("_")[0]
 
 
 def test_two_newest_migrations_are_refused(
@@ -351,6 +424,7 @@ def test_without_a_public_address_only_the_public_checks_are_skipped(
         ("GITHUB_SHA", "main"),
         ("GCP_PROJECT_ID", "--impersonate"),
         ("GCP_SIGN_IN_PROVIDER", "projects/x"),
+        ("WORKER_ENABLED", "yes"),
         ("PUBLIC_URL", "http://site.example.test"),
         ("PUBLIC_URL", "https://site.example.test/path"),
         ("ACTIONS_ID_TOKEN_REQUEST_URL", "http://token.example.test"),

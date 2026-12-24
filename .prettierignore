@@ -3,3 +3,4 @@ dist/
 worker-configuration.d.ts
 api-types.ts
 *.md
+recorded/

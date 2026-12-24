@@ -1,6 +1,12 @@
 # Roll back
 
-## The API
+## Live runs only
+
+If the problem is a run, its cost or what the agent says, run `make prod-llm-off`. That takes seconds and leaves the rest of the site working. See [public-runs.md](public-runs.md).
+
+## The API and the worker
+
+They are deployed together, and the workflow undoes both together. The commands below are for `api`. For the worker, write `worker` in their place.
 
 The deploy workflow rolls back by itself if a check fails after traffic has moved. The job then fails, and its log says `Returning to the previous revision`. If it says `ROLLBACK FAILED`, run the command it prints.
 
@@ -25,7 +31,7 @@ gcloud run services update-traffic api --region=us-east1 --to-revisions=REVISION
 
 An older revision may fail to start for two reasons:
 
-- **Its image is gone.** The registry keeps the two newest images. Revert the commit and deploy that instead.
+- **Its image is gone.** The registry keeps the two newest images of each service. Revert the commit and deploy that instead.
 - **Its secret version was destroyed.** Go forward instead, with the current secrets.
 
 If GitHub loses the runner in the middle of a deploy, nothing rolls back. `gcloud run services describe api --region=us-east1` shows which revision has the traffic.

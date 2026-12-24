@@ -52,4 +52,6 @@ Every failure gives the same 401. Only the API log says which check failed.
 
 ## Known limit
 
-A captured `GET` can be sent again until its timestamp is 60 seconds old. ADR 0004 explains why that is acceptable for reads. A route that changes something needs more, such as an idempotency key.
+A captured `GET` can be sent again until its timestamp is 60 seconds old. ADR 0004 explains why that is acceptable for reads. `POST /api/v1/runs` changes something, so it needs an idempotency key: the same request sent again returns the same run.
+
+The current key also goes into the hash of a visitor's address (ADR 0012). After a rotation, everybody starts with a fresh hourly limit.

@@ -70,7 +70,7 @@ def fakes(tmp_path: Path) -> FakePrograms:
 
 
 def test_a_good_image_passes(fakes: FakePrograms) -> None:
-    result = run("check_image.sh", fakes, IMAGE, COMMIT)
+    result = run("check_image.sh", fakes, "api", IMAGE, COMMIT)
     assert result.returncode == 0, result.stderr
     command = next(call for call in fakes.calls("docker") if call[1] == "run")
     for option in (
@@ -84,9 +84,20 @@ def test_a_good_image_passes(fakes: FakePrograms) -> None:
     assert fakes.calls("docker")[-1] == ["docker", "rm", "--force", "container-1"]
 
 
+def test_the_worker_refuses_a_call_without_a_token(fakes: FakePrograms) -> None:
+    task = r"--request POST http://127\.0\.0\.1:49153/internal/tasks/run$"
+    for status, code in (("401", 0), ("200", 1), ("500", 1)):
+        fakes.add("curl", Rule("/health$", "200"), Rule(task, status))
+        result = run("check_image.sh", fakes, "worker", IMAGE, COMMIT)
+        assert result.returncode == code, result.stderr
+    command = next(call for call in fakes.calls("docker") if call[1] == "run")
+    assert "--env=NIGHTSHIFT_WORKER_ENVIRONMENT=production" in command
+    assert not any("KEY" in option for option in command)
+
+
 def test_waits_until_the_server_answers(fakes: FakePrograms) -> None:
-    fakes.add("curl", Rule("/healthz$", "000", code=7, times=2), *curl_rules())
-    assert run("check_image.sh", fakes, IMAGE, COMMIT).returncode == 0
+    fakes.add("curl", Rule("/health$", "000", code=7, times=2), *curl_rules())
+    assert run("check_image.sh", fakes, "api", IMAGE, COMMIT).returncode == 0
 
 
 BAD_DOCKER = {
@@ -105,7 +116,7 @@ BAD_DOCKER = {
 @pytest.mark.parametrize("name", BAD_DOCKER)
 def test_a_bad_image_fails(fakes: FakePrograms, name: str) -> None:
     fakes.add("docker", *docker_rules(**BAD_DOCKER[name]))
-    result = run("check_image.sh", fakes, IMAGE, COMMIT)
+    result = run("check_image.sh", fakes, "api", IMAGE, COMMIT)
     assert result.returncode != 0
     assert "unexpected call" not in result.stderr
 
@@ -122,7 +133,7 @@ def test_a_bad_image_fails(fakes: FakePrograms, name: str) -> None:
 )
 def test_wrong_answers_fail(fakes: FakePrograms, changes: dict[str, Rule]) -> None:
     fakes.add("curl", *curl_rules(**changes))
-    result = run("check_image.sh", fakes, IMAGE, COMMIT)
+    result = run("check_image.sh", fakes, "api", IMAGE, COMMIT)
     assert result.returncode != 0
     # The container is removed after a failure too, and its log is shown.
     assert "log line" in result.stderr
@@ -130,7 +141,9 @@ def test_wrong_answers_fail(fakes: FakePrograms, changes: dict[str, Rule]) -> No
 
 
 def test_a_large_image_fails(fakes: FakePrograms) -> None:
-    result = run("check_image.sh", fakes, IMAGE, COMMIT, CHECK_IMAGE_MAX_BYTES="5")
+    result = run(
+        "check_image.sh", fakes, "api", IMAGE, COMMIT, CHECK_IMAGE_MAX_BYTES="5"
+    )
     assert result.returncode != 0
     assert "larger than" in result.stderr
 
@@ -140,7 +153,10 @@ def test_the_size_limit_is_200_mb() -> None:
     assert "CHECK_IMAGE_MAX_BYTES:-200000000}" in text
 
 
-@pytest.mark.parametrize("arguments", [[], [IMAGE], [IMAGE, "not-hex"]])
+@pytest.mark.parametrize(
+    "arguments",
+    [[], [IMAGE, COMMIT], ["api", IMAGE, "not-hex"], ["edge", IMAGE, COMMIT]],
+)
 def test_bad_arguments_are_refused(fakes: FakePrograms, arguments: list[str]) -> None:
     assert run("check_image.sh", fakes, *arguments).returncode != 0
     assert fakes.calls() == []

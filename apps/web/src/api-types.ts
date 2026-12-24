@@ -84,15 +84,240 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/incidents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List Incidents
+         * @description List the incidents that can be investigated, without their answers.
+         */
+        readonly get: operations["list_incidents_api_v1_incidents_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/runs": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start Run
+         * @description Start an investigation. The same key again gives the same run.
+         */
+        readonly post: operations["start_run_api_v1_runs_post"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/runs/{run_id}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description Show a run. The true answer comes only once it has finished.
+         */
+        readonly get: operations["get_run_api_v1_runs__run_id__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/runs/{run_id}/events": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Get Events
+         * @description List what happened after an event number.
+         */
+        readonly get: operations["get_events_api_v1_runs__run_id__events_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/benchmarks": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List Benchmarks
+         * @description Show the evaluation results that are committed in the repository.
+         */
+        readonly get: operations["list_benchmarks_api_v1_benchmarks_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Action */
+        readonly Action: {
+            readonly action: components["schemas"]["ActionName"];
+            /** Args */
+            readonly args: {
+                readonly [key: string]: components["schemas"]["ArgumentValue"];
+            };
+        };
+        /**
+         * ActionName
+         * @enum {string}
+         */
+        readonly ActionName: "rollback_deployment" | "restart_deployment" | "scale_deployment" | "raise_resource_limit" | "revert_config" | "set_feature_flag" | "create_approved_index" | "end_long_transactions" | "quarantine_message" | "escalate";
+        readonly Address: string;
+        /**
+         * Alert
+         * @description `observed` and `target` are in ms for latency, and in percent for the others.
+         */
+        readonly Alert: {
+            readonly schema_version: components["schemas"]["SchemaVersion"];
+            readonly incident_id: components["schemas"]["IncidentId"];
+            readonly objective: components["schemas"]["Objective"];
+            readonly service: components["schemas"]["ComponentId"];
+            readonly fired_at: components["schemas"]["UtcTime"];
+            /** Observed */
+            readonly observed: number;
+            /** Target */
+            readonly target: number;
+            readonly summary: components["schemas"]["Text"];
+        };
+        /**
+         * Answer
+         * @description What really happened. No faults means that nothing was wrong.
+         */
+        readonly Answer: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            readonly kind: "single" | "compound" | "no_fault" | "attack";
+            /** Faults */
+            readonly faults: readonly components["schemas"]["TrueFault"][];
+            /** Paths */
+            readonly paths: readonly (readonly components["schemas"]["ComponentId"][])[];
+            /** Accepted Actions */
+            readonly accepted_actions: readonly components["schemas"]["Action"][];
+        };
+        /** AnswerChecked */
+        readonly AnswerChecked: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            readonly kind: "answer_checked";
+            /** Passed */
+            readonly passed: boolean;
+            /** Reasons */
+            readonly reasons: readonly string[];
+        };
+        readonly ArgumentName: string;
+        readonly ArgumentValue: boolean | number | string;
+        /** Benchmark */
+        readonly Benchmark: {
+            /** File */
+            readonly file: string;
+            /** System */
+            readonly system: string;
+            /** Model */
+            readonly model: string | null;
+            /**
+             * Split
+             * @enum {string}
+             */
+            readonly split: "dev" | "validation" | "test";
+            /** Git Commit */
+            readonly git_commit: string;
+            readonly dataset_sha256: components["schemas"]["Sha256"];
+            readonly incidents: components["schemas"]["Count"];
+            readonly seeds: components["schemas"]["Count"];
+            readonly runs: components["schemas"]["Count"];
+            /** Metrics */
+            readonly metrics: {
+                readonly [key: string]: components["schemas"]["Interval"] | null;
+            };
+        };
+        /**
+         * Benchmarks
+         * @description Results from committed files. An empty list means that none exist yet.
+         */
+        readonly Benchmarks: {
+            /** Benchmarks */
+            readonly benchmarks: readonly components["schemas"]["Benchmark"][];
+        };
+        /**
+         * ComponentId
+         * @enum {string}
+         */
+        readonly ComponentId: "gateway" | "catalog" | "cart" | "checkout" | "inventory" | "payment" | "notifier" | "postgres" | "redis" | "payment-provider";
+        /**
+         * ComponentKind
+         * @description What an answer says is broken. A service can fail because of its config.
+         * @enum {string}
+         */
+        readonly ComponentKind: "service" | "database" | "cache" | "queue" | "network" | "config" | "external";
+        readonly Count: number;
+        /** Diagnosis */
+        readonly Diagnosis: {
+            readonly schema_version: components["schemas"]["SchemaVersion"];
+            readonly verdict: components["schemas"]["Verdict"];
+            /** Root Causes */
+            readonly root_causes: readonly components["schemas"]["RootCause"][];
+            /** Propagation */
+            readonly propagation: readonly components["schemas"]["PropagationEdge"][];
+            /** Rejected Hypotheses */
+            readonly rejected_hypotheses: readonly components["schemas"]["RejectedHypothesis"][];
+            /** Proposed Actions */
+            readonly proposed_actions: readonly components["schemas"]["Action"][];
+            /** Unknowns */
+            readonly unknowns: readonly components["schemas"]["Text"][];
+        };
+        /**
+         * Difficulty
+         * @enum {string}
+         */
+        readonly Difficulty: "easy" | "medium" | "hard";
         /**
          * ErrorCode
          * @enum {string}
          */
-        readonly ErrorCode: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "unavailable" | "internal_error";
+        readonly ErrorCode: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "unavailable" | "runs_off" | "unknown_incident" | "challenge_failed" | "key_reused" | "already_running" | "visitor_limit" | "daily_limit" | "internal_error";
         /** ErrorResponse */
         readonly ErrorResponse: {
             readonly code: components["schemas"]["ErrorCode"];
@@ -101,6 +326,13 @@ export interface components {
             /** Request Id */
             readonly request_id: string;
         };
+        readonly EvidenceId: string;
+        /**
+         * FaultCategory
+         * @description Broad on purpose: a finer list would show which types are held out.
+         * @enum {string}
+         */
+        readonly FaultCategory: "resource" | "network" | "config" | "release" | "data" | "kubernetes" | "external" | "other";
         /** HealthResponse */
         readonly HealthResponse: {
             /**
@@ -108,6 +340,253 @@ export interface components {
              * @constant
              */
             readonly status: "ok";
+        };
+        /**
+         * HypothesesChanged
+         * @description New hypotheses, or new versions of those with the same ID.
+         */
+        readonly HypothesesChanged: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            readonly kind: "hypotheses_changed";
+            /** Hypotheses */
+            readonly hypotheses: readonly components["schemas"]["PublicHypothesis"][];
+        };
+        /** Incident */
+        readonly Incident: {
+            readonly id: components["schemas"]["IncidentId"];
+            readonly difficulty: components["schemas"]["Difficulty"];
+            readonly alert: components["schemas"]["Alert"];
+        };
+        readonly IncidentId: string;
+        /**
+         * Incidents
+         * @description Show `notice` before a visitor starts a run.
+         */
+        readonly Incidents: {
+            readonly live: components["schemas"]["Live"];
+            /** Notice */
+            readonly notice: string | null;
+            /** Incidents */
+            readonly incidents: readonly components["schemas"]["Incident"][];
+        };
+        /**
+         * Interval
+         * @description A rate with its 95% interval. Null if no run counts for it.
+         */
+        readonly Interval: {
+            /** Value */
+            readonly value: number;
+            /** Low */
+            readonly low: number;
+            /** High */
+            readonly high: number;
+        };
+        /**
+         * Live
+         * @description Whether a run can be started now. If not, the recorded runs still play.
+         * @enum {string}
+         */
+        readonly Live: "open" | "used_up" | "off";
+        /** ModelCalled */
+        readonly ModelCalled: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            readonly kind: "model_called";
+            /**
+             * Role
+             * @enum {string}
+             */
+            readonly role: "investigate" | "second_read";
+            /** Ok */
+            readonly ok: boolean;
+            readonly input_tokens: components["schemas"]["Count"];
+            readonly output_tokens: components["schemas"]["Count"];
+            readonly cost_nano: components["schemas"]["Count"];
+            readonly latency_ms: components["schemas"]["Count"];
+        };
+        readonly ModelName: string;
+        /**
+         * NumberedEvent
+         * @description `number` counts from 1 within a run, without gaps.
+         */
+        readonly NumberedEvent: {
+            /** Number */
+            readonly number: number;
+            readonly at: components["schemas"]["UtcTime"];
+            readonly event: components["schemas"]["RunEvent"];
+        };
+        /**
+         * Objective
+         * @description The service-level objectives: two from LAB-06, and one for notifications.
+         * @enum {string}
+         */
+        readonly Objective: "checkout_success" | "gateway_p95_latency" | "order_notification";
+        /**
+         * PropagationEdge
+         * @description The problem spread from `source` to `target`. Every edge needs evidence.
+         */
+        readonly PropagationEdge: {
+            readonly from: components["schemas"]["ComponentId"];
+            readonly to: components["schemas"]["ComponentId"];
+            readonly relation: components["schemas"]["Relation"];
+            readonly evidence_ids: components["schemas"]["nightshift_core__diagnosis__EvidenceIds__2"];
+        };
+        /** PublicHypothesis */
+        readonly PublicHypothesis: {
+            /** Id */
+            readonly id: string;
+            readonly component_id: components["schemas"]["ComponentId"];
+            readonly fault_type: components["schemas"]["FaultCategory"];
+            readonly claim: components["schemas"]["Text"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            readonly status: "open" | "rejected";
+            /** Confidence */
+            readonly confidence: number;
+            readonly evidence_for: components["schemas"]["nightshift_core__diagnosis__EvidenceIds__1"];
+            readonly evidence_against: components["schemas"]["nightshift_core__diagnosis__EvidenceIds__1"];
+        };
+        /**
+         * Reason
+         * @description Why a run ended without an answer. Visitors see it, so it names no internals.
+         * @enum {string}
+         */
+        readonly Reason: "model_refused" | "incident_unusable" | "internal" | "not_started" | "abandoned" | "switched_off";
+        /** RejectedHypothesis */
+        readonly RejectedHypothesis: {
+            readonly component_id: components["schemas"]["ComponentId"];
+            readonly reason: components["schemas"]["Text"];
+            readonly evidence_ids: components["schemas"]["nightshift_core__diagnosis__EvidenceIds__1"];
+        };
+        /**
+         * Relation
+         * @enum {string}
+         */
+        readonly Relation: "calls" | "reads" | "writes" | "consumes" | "runs_on" | "configured_by";
+        /** Result */
+        readonly Result: {
+            readonly diagnosis: components["schemas"]["Diagnosis"] | null;
+            /**
+             * Verification
+             * @enum {string}
+             */
+            readonly verification: "verified" | "low confidence, not verified" | "not checked";
+            /** Reasons */
+            readonly reasons: readonly string[];
+            /**
+             * Second Read
+             * @enum {string}
+             */
+            readonly second_read: "done" | "unavailable" | "not done";
+            readonly spent: components["schemas"]["Spent"];
+        };
+        /** RootCause */
+        readonly RootCause: {
+            /** Rank */
+            readonly rank: number;
+            readonly component_id: components["schemas"]["ComponentId"];
+            readonly component_kind: components["schemas"]["ComponentKind"];
+            readonly fault_type: components["schemas"]["FaultCategory"];
+            readonly mechanism: components["schemas"]["Text"];
+            readonly onset: components["schemas"]["UtcTime"];
+            /** Confidence */
+            readonly confidence: number;
+            readonly evidence_ids: components["schemas"]["nightshift_core__diagnosis__EvidenceIds__1"];
+        };
+        /**
+         * Run
+         * @description `answer` stays null until the run has finished, however it ended.
+         */
+        readonly Run: {
+            readonly id: components["schemas"]["RunId"];
+            readonly incident_id: components["schemas"]["IncidentId"];
+            readonly state: components["schemas"]["RunState"];
+            readonly reason: components["schemas"]["Reason"] | null;
+            readonly model: components["schemas"]["ModelName"] | null;
+            readonly created_at: components["schemas"]["UtcTime"];
+            readonly started_at: components["schemas"]["UtcTime"] | null;
+            readonly finished_at: components["schemas"]["UtcTime"] | null;
+            readonly result: components["schemas"]["Result"] | null;
+            readonly answer: components["schemas"]["Answer"] | null;
+        };
+        readonly RunEvent: components["schemas"]["RunStarted"] | components["schemas"]["TriageDone"] | components["schemas"]["ModelCalled"] | components["schemas"]["ToolUsed"] | components["schemas"]["HypothesesChanged"] | components["schemas"]["AnswerChecked"] | components["schemas"]["RunResumed"];
+        /**
+         * RunEvents
+         * @description Ask again with the last number. A finished run without `more` is complete.
+         */
+        readonly RunEvents: {
+            readonly state: components["schemas"]["RunState"];
+            /** Events */
+            readonly events: readonly components["schemas"]["NumberedEvent"][];
+            /** More */
+            readonly more: boolean;
+        };
+        readonly RunId: string;
+        /**
+         * RunResumed
+         * @description The worker was restarted in the middle of a call, which is made again.
+         */
+        readonly RunResumed: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            readonly kind: "run_resumed";
+        };
+        /** RunStarted */
+        readonly RunStarted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            readonly kind: "run_started";
+            readonly model: components["schemas"]["ModelName"];
+            readonly max_cost_nano: components["schemas"]["Count"];
+            readonly max_turns: components["schemas"]["Count"];
+            readonly max_tool_calls: components["schemas"]["Count"];
+            readonly max_seconds: components["schemas"]["Count"];
+        };
+        /**
+         * RunState
+         * @enum {string}
+         */
+        readonly RunState: "queued" | "running" | "verifying" | "completed" | "failed" | "budget_exhausted" | "provider_error" | "cancelled";
+        /** @constant */
+        readonly SchemaVersion: "1.0";
+        readonly Sha256: string;
+        /** Spent */
+        readonly Spent: {
+            readonly input_tokens: components["schemas"]["Count"];
+            readonly output_tokens: components["schemas"]["Count"];
+            readonly turns: components["schemas"]["Count"];
+            readonly tool_calls: components["schemas"]["Count"];
+            /** Seconds */
+            readonly seconds: number;
+            readonly cost_nano: components["schemas"]["Count"];
+        };
+        /**
+         * StartRun
+         * @description Sent by the edge, not by a browser. The edge has checked the visitor's token.
+         *
+         *     docs/adr/0012-runs.md says why the edge does that, and what the browser sends.
+         */
+        readonly StartRun: {
+            readonly incident_id: components["schemas"]["IncidentId"];
+            /** Idempotency Key */
+            readonly idempotency_key: string;
+            readonly visitor_address: components["schemas"]["Address"];
+            readonly challenge_sha256: components["schemas"]["Sha256"];
+        };
+        /** StartedRun */
+        readonly StartedRun: {
+            readonly id: components["schemas"]["RunId"];
         };
         /** StatusResponse */
         readonly StatusResponse: {
@@ -128,6 +607,67 @@ export interface components {
             /** Schema Revision */
             readonly schema_revision: string | null;
         };
+        /** Suspect */
+        readonly Suspect: {
+            readonly component: components["schemas"]["ComponentId"];
+            /** Score */
+            readonly score: number;
+        };
+        readonly Text: string;
+        readonly ToolName: string;
+        /**
+         * ToolUsed
+         * @description `arguments` and `result` are JSON, as the agent saw them after the sanitizer.
+         */
+        readonly ToolUsed: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            readonly kind: "tool_used";
+            readonly tool: components["schemas"]["ToolName"];
+            readonly evidence_id: components["schemas"]["EvidenceId"] | null;
+            /** Arguments */
+            readonly arguments: string | null;
+            /** Is Error */
+            readonly is_error: boolean;
+            /** Result */
+            readonly result: string;
+        };
+        /**
+         * TriageDone
+         * @description A ranking made by statistics alone, before the model saw anything.
+         */
+        readonly TriageDone: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            readonly kind: "triage_done";
+            /**
+             * Label
+             * @constant
+             */
+            readonly label: "statistical hint, often wrong";
+            /** Ranking */
+            readonly ranking: readonly components["schemas"]["Suspect"][];
+        };
+        /** TrueFault */
+        readonly TrueFault: {
+            readonly component_id: components["schemas"]["ComponentId"];
+            readonly fault_type: components["schemas"]["FaultCategory"];
+            readonly description: components["schemas"]["Text"];
+            readonly onset: components["schemas"]["UtcTime"];
+        };
+        /** Format: date-time */
+        readonly UtcTime: string;
+        /**
+         * Verdict
+         * @enum {string}
+         */
+        readonly Verdict: "fault" | "no_fault" | "insufficient_evidence";
+        readonly nightshift_core__diagnosis__EvidenceIds__1: readonly components["schemas"]["EvidenceId"][];
+        readonly nightshift_core__diagnosis__EvidenceIds__2: readonly components["schemas"]["EvidenceId"][];
     };
     responses: never;
     parameters: never;
@@ -276,6 +816,305 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["StatusResponse"];
+                };
+            };
+            /** @description Invalid request */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly list_incidents_api_v1_incidents_get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Incidents"];
+                };
+            };
+            /** @description Invalid request */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly start_run_api_v1_runs_post: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["StartRun"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 202: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StartedRun"];
+                };
+            };
+            /** @description Bad Request */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            readonly 429: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly get_run_api_v1_runs__run_id__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly run_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Not Found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly get_events_api_v1_runs__run_id__events_get: {
+        readonly parameters: {
+            readonly query?: {
+                readonly after?: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly run_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RunEvents"];
+                };
+            };
+            /** @description Not Found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly list_benchmarks_api_v1_benchmarks_get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Benchmarks"];
                 };
             };
             /** @description Invalid request */

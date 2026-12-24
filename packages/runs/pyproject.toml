@@ -1,0 +1,19 @@
+[project]
+name = "nightshift-runs"
+version = "0.0.0"
+description = "What the API and the worker share about a run."
+requires-python = "==3.15.*"
+dependencies = [
+  "nightshift-core",
+  "opentelemetry-sdk>=1.46.1",
+  "pydantic>=2.14.4",
+  "pydantic-settings>=2.16.4",
+  "sqlalchemy>=2.1.10",
+]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+nightshift-core = { workspace = true }

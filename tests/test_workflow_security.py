@@ -212,6 +212,7 @@ class WorkflowTest(unittest.TestCase):
         ]
         self.assertNotIn(-1, places)
         self.assertEqual(places, sorted(places))
+        self.assertEqual(3, job.count("for service in api worker; do"))
         self.assertNotIn("secrets.", job)
 
     def test_every_workflow_passes_every_check(self) -> None:

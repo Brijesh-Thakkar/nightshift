@@ -37,9 +37,24 @@ resource "google_cloud_run_v2_service" "api" {
         cpu_idle          = true # Pay only while a request runs.
         startup_cpu_boost = false
       }
-      env {
-        name  = "NIGHTSHIFT_API_ENVIRONMENT"
-        value = "production"
+      dynamic "env" {
+        # Without a worker the API has no queue, and nobody can start a run.
+        for_each = merge(
+          {
+            NIGHTSHIFT_API_ENVIRONMENT          = "production"
+            NIGHTSHIFT_API_LLM_REQUESTS_PER_DAY = tostring(var.llm_requests_per_day)
+            NIGHTSHIFT_API_LLM_FREE_TIER        = tostring(var.llm_free_tier)
+          },
+          var.worker_enabled ? {
+            NIGHTSHIFT_API_TASK_QUEUE   = "projects/${var.project_id}/locations/${var.region}/queues/${google_cloud_tasks_queue.runs.name}"
+            NIGHTSHIFT_API_WORKER_URL   = local.worker_url
+            NIGHTSHIFT_API_TASK_ACCOUNT = google_service_account.tasks_invoker.email
+          } : {},
+        )
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
       dynamic "env" {
         for_each = local.secret_settings

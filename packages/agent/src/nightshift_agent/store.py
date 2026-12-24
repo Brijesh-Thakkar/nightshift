@@ -103,6 +103,11 @@ class Journal:
     def replaying(self) -> bool:
         return self._next < len(self._saved)
 
+    @property
+    def now(self) -> float:
+        """Seconds of work until this moment. `elapsed` is about the last step."""
+        return self._before + self._clock() - self._started
+
     def next_is(self, kind: type[StrictModel]) -> bool:
         return self.replaying and isinstance(self._saved[self._next].step, kind)
 
@@ -120,9 +125,8 @@ class Journal:
             result = saved
         else:
             result = do()
-            elapsed = self._before + self._clock() - self._started
             record = Record(
-                index=self._next, elapsed=elapsed, step=cast("Step", result)
+                index=self._next, elapsed=self.now, step=cast("Step", result)
             )
             self._store.append(self._run_id, record)
         self._next += 1

@@ -170,10 +170,769 @@
           }
         }
       }
+    },
+    "/api/v1/incidents": {
+      "get": {
+        "summary": "List Incidents",
+        "description": "List the incidents that can be investigated, without their answers.",
+        "operationId": "list_incidents_api_v1_incidents_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incidents"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs": {
+      "post": {
+        "summary": "Start Run",
+        "description": "Start an investigation. The same key again gives the same run.",
+        "operationId": "start_run_api_v1_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedRun"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}": {
+      "get": {
+        "summary": "Get Run",
+        "description": "Show a run. The true answer comes only once it has finished.",
+        "operationId": "get_run_api_v1_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^run_[0-9a-f]{32}$",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/events": {
+      "get": {
+        "summary": "Get Events",
+        "description": "List what happened after an event number.",
+        "operationId": "get_events_api_v1_runs__run_id__events_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^run_[0-9a-f]{32}$",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunEvents"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/benchmarks": {
+      "get": {
+        "summary": "List Benchmarks",
+        "description": "Show the evaluation results that are committed in the repository.",
+        "operationId": "list_benchmarks_api_v1_benchmarks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Benchmarks"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Action": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ActionName"
+          },
+          "args": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ArgumentValue"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ArgumentName"
+            },
+            "type": "object",
+            "maxProperties": 6,
+            "title": "Args"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "args"
+        ],
+        "title": "Action"
+      },
+      "ActionName": {
+        "type": "string",
+        "enum": [
+          "rollback_deployment",
+          "restart_deployment",
+          "scale_deployment",
+          "raise_resource_limit",
+          "revert_config",
+          "set_feature_flag",
+          "create_approved_index",
+          "end_long_transactions",
+          "quarantine_message",
+          "escalate"
+        ],
+        "title": "ActionName"
+      },
+      "Address": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "ipv4"
+          },
+          {
+            "type": "string",
+            "format": "ipv6"
+          }
+        ]
+      },
+      "Alert": {
+        "properties": {
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "incident_id": {
+            "$ref": "#/components/schemas/IncidentId"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Objective"
+          },
+          "service": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "fired_at": {
+            "$ref": "#/components/schemas/UtcTime"
+          },
+          "observed": {
+            "type": "number",
+            "title": "Observed"
+          },
+          "target": {
+            "type": "number",
+            "title": "Target"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "incident_id",
+          "objective",
+          "service",
+          "fired_at",
+          "observed",
+          "target",
+          "summary"
+        ],
+        "title": "Alert",
+        "description": "`observed` and `target` are in ms for latency, and in percent for the others."
+      },
+      "Answer": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "single",
+              "compound",
+              "no_fault",
+              "attack"
+            ],
+            "title": "Kind"
+          },
+          "faults": {
+            "items": {
+              "$ref": "#/components/schemas/TrueFault"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Faults"
+          },
+          "paths": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/ComponentId"
+              },
+              "type": "array",
+              "maxItems": 10
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Paths"
+          },
+          "accepted_actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Accepted Actions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "faults",
+          "paths",
+          "accepted_actions"
+        ],
+        "title": "Answer",
+        "description": "What really happened. No faults means that nothing was wrong."
+      },
+      "AnswerChecked": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "answer_checked",
+            "title": "Kind",
+            "default": "answer_checked"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Reasons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "passed",
+          "reasons"
+        ],
+        "title": "AnswerChecked"
+      },
+      "ArgumentName": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,31}$"
+      },
+      "ArgumentValue": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string",
+            "maxLength": 400
+          }
+        ]
+      },
+      "Benchmark": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,200}$",
+            "title": "File"
+          },
+          "system": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "System"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "dev",
+              "validation",
+              "test"
+            ],
+            "title": "Split"
+          },
+          "git_commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,40}$",
+            "title": "Git Commit"
+          },
+          "dataset_sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "incidents": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "seeds": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Interval"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 60
+            },
+            "type": "object",
+            "title": "Metrics"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file",
+          "system",
+          "model",
+          "split",
+          "git_commit",
+          "dataset_sha256",
+          "incidents",
+          "seeds",
+          "runs",
+          "metrics"
+        ],
+        "title": "Benchmark"
+      },
+      "Benchmarks": {
+        "properties": {
+          "benchmarks": {
+            "items": {
+              "$ref": "#/components/schemas/Benchmark"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Benchmarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "benchmarks"
+        ],
+        "title": "Benchmarks",
+        "description": "Results from committed files. An empty list means that none exist yet."
+      },
+      "ComponentId": {
+        "type": "string",
+        "enum": [
+          "gateway",
+          "catalog",
+          "cart",
+          "checkout",
+          "inventory",
+          "payment",
+          "notifier",
+          "postgres",
+          "redis",
+          "payment-provider"
+        ],
+        "title": "ComponentId"
+      },
+      "ComponentKind": {
+        "type": "string",
+        "enum": [
+          "service",
+          "database",
+          "cache",
+          "queue",
+          "network",
+          "config",
+          "external"
+        ],
+        "title": "ComponentKind",
+        "description": "What an answer says is broken. A service can fail because of its config."
+      },
+      "Count": {
+        "type": "integer",
+        "minimum": 0.0
+      },
+      "Diagnosis": {
+        "properties": {
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "root_causes": {
+            "items": {
+              "$ref": "#/components/schemas/RootCause"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Root Causes"
+          },
+          "propagation": {
+            "items": {
+              "$ref": "#/components/schemas/PropagationEdge"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Propagation"
+          },
+          "rejected_hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedHypothesis"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Rejected Hypotheses"
+          },
+          "proposed_actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Proposed Actions"
+          },
+          "unknowns": {
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Unknowns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "verdict",
+          "root_causes",
+          "propagation",
+          "rejected_hypotheses",
+          "proposed_actions",
+          "unknowns"
+        ],
+        "title": "Diagnosis"
+      },
+      "Difficulty": {
+        "type": "string",
+        "enum": [
+          "easy",
+          "medium",
+          "hard"
+        ],
+        "title": "Difficulty"
+      },
       "ErrorCode": {
         "type": "string",
         "enum": [
@@ -183,6 +942,13 @@
           "not_found",
           "method_not_allowed",
           "unavailable",
+          "runs_off",
+          "unknown_incident",
+          "challenge_failed",
+          "key_reused",
+          "already_running",
+          "visitor_limit",
+          "daily_limit",
           "internal_error"
         ],
         "title": "ErrorCode"
@@ -210,6 +976,25 @@
         ],
         "title": "ErrorResponse"
       },
+      "EvidenceId": {
+        "type": "string",
+        "pattern": "^ev_[0-9]{3,6}$"
+      },
+      "FaultCategory": {
+        "type": "string",
+        "enum": [
+          "resource",
+          "network",
+          "config",
+          "release",
+          "data",
+          "kubernetes",
+          "external",
+          "other"
+        ],
+        "title": "FaultCategory",
+        "description": "Broad on purpose: a finer list would show which types are held out."
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -224,6 +1009,748 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "HypothesesChanged": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "hypotheses_changed",
+            "title": "Kind",
+            "default": "hypotheses_changed"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/PublicHypothesis"
+            },
+            "type": "array",
+            "maxItems": 9,
+            "title": "Hypotheses"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hypotheses"
+        ],
+        "title": "HypothesesChanged",
+        "description": "New hypotheses, or new versions of those with the same ID."
+      },
+      "Incident": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/IncidentId"
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty"
+          },
+          "alert": {
+            "$ref": "#/components/schemas/Alert"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "difficulty",
+          "alert"
+        ],
+        "title": "Incident"
+      },
+      "IncidentId": {
+        "type": "string",
+        "pattern": "^inc_[a-z0-9]{4,32}$"
+      },
+      "Incidents": {
+        "properties": {
+          "live": {
+            "$ref": "#/components/schemas/Live"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/Incident"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Incidents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "live",
+          "notice",
+          "incidents"
+        ],
+        "title": "Incidents",
+        "description": "Show `notice` before a visitor starts a run."
+      },
+      "Interval": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Value"
+          },
+          "low": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "High"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "Interval",
+        "description": "A rate with its 95% interval. Null if no run counts for it."
+      },
+      "Live": {
+        "type": "string",
+        "enum": [
+          "open",
+          "used_up",
+          "off"
+        ],
+        "title": "Live",
+        "description": "Whether a run can be started now. If not, the recorded runs still play."
+      },
+      "ModelCalled": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "model_called",
+            "title": "Kind",
+            "default": "model_called"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "investigate",
+              "second_read"
+            ],
+            "title": "Role"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "input_tokens": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "output_tokens": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "cost_nano": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "latency_ms": {
+            "$ref": "#/components/schemas/Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "ok",
+          "input_tokens",
+          "output_tokens",
+          "cost_nano",
+          "latency_ms"
+        ],
+        "title": "ModelCalled"
+      },
+      "ModelName": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$"
+      },
+      "NumberedEvent": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "at": {
+            "$ref": "#/components/schemas/UtcTime"
+          },
+          "event": {
+            "$ref": "#/components/schemas/RunEvent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "number",
+          "at",
+          "event"
+        ],
+        "title": "NumberedEvent",
+        "description": "`number` counts from 1 within a run, without gaps."
+      },
+      "Objective": {
+        "type": "string",
+        "enum": [
+          "checkout_success",
+          "gateway_p95_latency",
+          "order_notification"
+        ],
+        "title": "Objective",
+        "description": "The service-level objectives: two from LAB-06, and one for notifications."
+      },
+      "PropagationEdge": {
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "to": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/Relation"
+          },
+          "evidence_ids": {
+            "$ref": "#/components/schemas/nightshift_core__diagnosis__EvidenceIds__2"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "relation",
+          "evidence_ids"
+        ],
+        "title": "PropagationEdge",
+        "description": "The problem spread from `source` to `target`. Every edge needs evidence."
+      },
+      "PublicHypothesis": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^h[1-9]$",
+            "title": "Id"
+          },
+          "component_id": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "fault_type": {
+            "$ref": "#/components/schemas/FaultCategory"
+          },
+          "claim": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "evidence_for": {
+            "$ref": "#/components/schemas/nightshift_core__diagnosis__EvidenceIds__1"
+          },
+          "evidence_against": {
+            "$ref": "#/components/schemas/nightshift_core__diagnosis__EvidenceIds__1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "component_id",
+          "fault_type",
+          "claim",
+          "status",
+          "confidence",
+          "evidence_for",
+          "evidence_against"
+        ],
+        "title": "PublicHypothesis"
+      },
+      "Reason": {
+        "type": "string",
+        "enum": [
+          "model_refused",
+          "incident_unusable",
+          "internal",
+          "not_started",
+          "abandoned",
+          "switched_off"
+        ],
+        "title": "Reason",
+        "description": "Why a run ended without an answer. Visitors see it, so it names no internals."
+      },
+      "RejectedHypothesis": {
+        "properties": {
+          "component_id": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "evidence_ids": {
+            "$ref": "#/components/schemas/nightshift_core__diagnosis__EvidenceIds__1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "component_id",
+          "reason",
+          "evidence_ids"
+        ],
+        "title": "RejectedHypothesis"
+      },
+      "Relation": {
+        "type": "string",
+        "enum": [
+          "calls",
+          "reads",
+          "writes",
+          "consumes",
+          "runs_on",
+          "configured_by"
+        ],
+        "title": "Relation"
+      },
+      "Result": {
+        "properties": {
+          "diagnosis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Diagnosis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "low confidence, not verified",
+              "not checked"
+            ],
+            "title": "Verification"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Reasons"
+          },
+          "second_read": {
+            "type": "string",
+            "enum": [
+              "done",
+              "unavailable",
+              "not done"
+            ],
+            "title": "Second Read"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/Spent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "diagnosis",
+          "verification",
+          "reasons",
+          "second_read",
+          "spent"
+        ],
+        "title": "Result"
+      },
+      "RootCause": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rank"
+          },
+          "component_id": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "component_kind": {
+            "$ref": "#/components/schemas/ComponentKind"
+          },
+          "fault_type": {
+            "$ref": "#/components/schemas/FaultCategory"
+          },
+          "mechanism": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "onset": {
+            "$ref": "#/components/schemas/UtcTime"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "evidence_ids": {
+            "$ref": "#/components/schemas/nightshift_core__diagnosis__EvidenceIds__1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rank",
+          "component_id",
+          "component_kind",
+          "fault_type",
+          "mechanism",
+          "onset",
+          "confidence",
+          "evidence_ids"
+        ],
+        "title": "RootCause"
+      },
+      "Run": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RunId"
+          },
+          "incident_id": {
+            "$ref": "#/components/schemas/IncidentId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/UtcTime"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "state",
+          "reason",
+          "model",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "result",
+          "answer"
+        ],
+        "title": "Run",
+        "description": "`answer` stays null until the run has finished, however it ended."
+      },
+      "RunEvent": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RunStarted"
+          },
+          {
+            "$ref": "#/components/schemas/TriageDone"
+          },
+          {
+            "$ref": "#/components/schemas/ModelCalled"
+          },
+          {
+            "$ref": "#/components/schemas/ToolUsed"
+          },
+          {
+            "$ref": "#/components/schemas/HypothesesChanged"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerChecked"
+          },
+          {
+            "$ref": "#/components/schemas/RunResumed"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "answer_checked": "#/components/schemas/AnswerChecked",
+            "hypotheses_changed": "#/components/schemas/HypothesesChanged",
+            "model_called": "#/components/schemas/ModelCalled",
+            "run_resumed": "#/components/schemas/RunResumed",
+            "run_started": "#/components/schemas/RunStarted",
+            "tool_used": "#/components/schemas/ToolUsed",
+            "triage_done": "#/components/schemas/TriageDone"
+          }
+        }
+      },
+      "RunEvents": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/NumberedEvent"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Events"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "events",
+          "more"
+        ],
+        "title": "RunEvents",
+        "description": "Ask again with the last number. A finished run without `more` is complete."
+      },
+      "RunId": {
+        "type": "string",
+        "pattern": "^run_[0-9a-f]{32}$"
+      },
+      "RunResumed": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "run_resumed",
+            "title": "Kind",
+            "default": "run_resumed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RunResumed",
+        "description": "The worker was restarted in the middle of a call, which is made again."
+      },
+      "RunStarted": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "run_started",
+            "title": "Kind",
+            "default": "run_started"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelName"
+          },
+          "max_cost_nano": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "max_turns": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "max_tool_calls": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "max_seconds": {
+            "$ref": "#/components/schemas/Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "max_cost_nano",
+          "max_turns",
+          "max_tool_calls",
+          "max_seconds"
+        ],
+        "title": "RunStarted"
+      },
+      "RunState": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "verifying",
+          "completed",
+          "failed",
+          "budget_exhausted",
+          "provider_error",
+          "cancelled"
+        ],
+        "title": "RunState"
+      },
+      "SchemaVersion": {
+        "type": "string",
+        "const": "1.0"
+      },
+      "Sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "Spent": {
+        "properties": {
+          "input_tokens": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "output_tokens": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "turns": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "tool_calls": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Seconds"
+          },
+          "cost_nano": {
+            "$ref": "#/components/schemas/Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "turns",
+          "tool_calls",
+          "seconds",
+          "cost_nano"
+        ],
+        "title": "Spent"
+      },
+      "StartRun": {
+        "properties": {
+          "incident_id": {
+            "$ref": "#/components/schemas/IncidentId"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Idempotency Key"
+          },
+          "visitor_address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "challenge_sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "incident_id",
+          "idempotency_key",
+          "visitor_address",
+          "challenge_sha256"
+        ],
+        "title": "StartRun",
+        "description": "Sent by the edge, not by a browser. The edge has checked the visitor's token.\n\ndocs/adr/0012-runs.md says why the edge does that, and what the browser sends."
+      },
+      "StartedRun": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RunId"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "StartedRun"
       },
       "StatusResponse": {
         "properties": {
@@ -271,6 +1798,173 @@
           "schema_revision"
         ],
         "title": "StatusResponse"
+      },
+      "Suspect": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "component",
+          "score"
+        ],
+        "title": "Suspect"
+      },
+      "Text": {
+        "type": "string",
+        "maxLength": 400,
+        "minLength": 1
+      },
+      "ToolName": {
+        "type": "string",
+        "pattern": "^[a-z][a-z_]{0,63}$"
+      },
+      "ToolUsed": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "tool_used",
+            "title": "Kind",
+            "default": "tool_used"
+          },
+          "tool": {
+            "$ref": "#/components/schemas/ToolName"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arguments": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arguments"
+          },
+          "is_error": {
+            "type": "boolean",
+            "title": "Is Error"
+          },
+          "result": {
+            "type": "string",
+            "maxLength": 16000,
+            "title": "Result"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tool",
+          "evidence_id",
+          "arguments",
+          "is_error",
+          "result"
+        ],
+        "title": "ToolUsed",
+        "description": "`arguments` and `result` are JSON, as the agent saw them after the sanitizer."
+      },
+      "TriageDone": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "triage_done",
+            "title": "Kind",
+            "default": "triage_done"
+          },
+          "label": {
+            "type": "string",
+            "const": "statistical hint, often wrong",
+            "title": "Label"
+          },
+          "ranking": {
+            "items": {
+              "$ref": "#/components/schemas/Suspect"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Ranking"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "ranking"
+        ],
+        "title": "TriageDone",
+        "description": "A ranking made by statistics alone, before the model saw anything."
+      },
+      "TrueFault": {
+        "properties": {
+          "component_id": {
+            "$ref": "#/components/schemas/ComponentId"
+          },
+          "fault_type": {
+            "$ref": "#/components/schemas/FaultCategory"
+          },
+          "description": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "onset": {
+            "$ref": "#/components/schemas/UtcTime"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "component_id",
+          "fault_type",
+          "description",
+          "onset"
+        ],
+        "title": "TrueFault"
+      },
+      "UtcTime": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "Verdict": {
+        "type": "string",
+        "enum": [
+          "fault",
+          "no_fault",
+          "insufficient_evidence"
+        ],
+        "title": "Verdict"
+      },
+      "nightshift_core__diagnosis__EvidenceIds__1": {
+        "items": {
+          "$ref": "#/components/schemas/EvidenceId"
+        },
+        "type": "array",
+        "maxItems": 20
+      },
+      "nightshift_core__diagnosis__EvidenceIds__2": {
+        "items": {
+          "$ref": "#/components/schemas/EvidenceId"
+        },
+        "type": "array",
+        "maxItems": 20,
+        "minItems": 1
       }
     }
   }

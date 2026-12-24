@@ -1,20 +1,10 @@
 """Run the API as the container does: `python -m nightshift_api`."""
 
-import os
-import re
-
 import uvicorn
 
 from nightshift_api.app import create_app
-from nightshift_api.logs import configure_logging
-
-
-def read_port() -> int:
-    """Read PORT, which Cloud Run sets."""
-    value = os.environ.get("PORT", "8080")
-    if not re.fullmatch(r"[0-9]{1,5}", value) or not 1 <= int(value) <= 65535:
-        raise SystemExit("PORT must be a number from 1 to 65535")
-    return int(value)
+from nightshift_runs.logs import configure_logging
+from nightshift_runs.port import read_port
 
 
 def main() -> None:

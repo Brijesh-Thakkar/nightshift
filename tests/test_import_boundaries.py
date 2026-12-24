@@ -24,14 +24,18 @@ class Package:
 CORE = "nightshift_core"
 TELEMETRY = "nightshift_telemetry"
 AGENT = "nightshift_agent"
+RUNS = "nightshift_runs"
 
 PACKAGES = (
     Package("packages/core", CORE, frozenset()),
     Package("packages/telemetry", TELEMETRY, frozenset({CORE})),
     Package("packages/agent", AGENT, frozenset({CORE, TELEMETRY})),
     Package("packages/evals", "nightshift_evals", frozenset({CORE, TELEMETRY, AGENT})),
-    Package("apps/api", "nightshift_api", frozenset({CORE})),
-    Package("apps/worker", "nightshift_worker", frozenset({CORE, TELEMETRY, AGENT})),
+    Package("packages/runs", RUNS, frozenset({CORE})),
+    Package("apps/api", "nightshift_api", frozenset({CORE, RUNS})),
+    Package(
+        "apps/worker", "nightshift_worker", frozenset({CORE, TELEMETRY, AGENT, RUNS})
+    ),
     Package("apps/executor", "nightshift_executor", frozenset({CORE})),
     Package("lab/faults", "nightshift_faults", frozenset({CORE})),
     Package("lab/recorder", "nightshift_recorder", frozenset({CORE, TELEMETRY})),
@@ -88,7 +92,7 @@ class PackageTest(unittest.TestCase):
 
 
 class ImportLinterConfigTest(unittest.TestCase):
-    def test_root_packages_are_the_ten_modules(self) -> None:
+    def test_root_packages_are_all_modules(self) -> None:
         self.assertCountEqual(linter_config()["root_packages"], MODULES)
 
     def test_every_unlisted_import_is_forbidden(self) -> None:

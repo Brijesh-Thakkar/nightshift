@@ -22,7 +22,7 @@ SSL_REQUEST = struct.pack("!II", 8, 80877103)
 MARKER = "the stub finished the handshake"
 CONNECT = """
 import sys, psycopg
-from nightshift_api.database_url import has_verified_tls, parse_database_url
+from nightshift_runs.database_url import has_verified_tls, parse_database_url
 url = parse_database_url(sys.argv[1])
 assert has_verified_tls(url)
 try:

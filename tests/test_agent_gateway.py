@@ -98,10 +98,15 @@ def test_later_prompts_build_on_what_was_measured() -> None:
 # Choosing a model
 
 
-def test_the_default_is_haiku() -> None:
-    gateway = connect({"ANTHROPIC_API_KEY": KEY})
-    assert (gateway.model, gateway.effort) == ("claude-haiku-5-5", Effort.MEDIUM)
-    assert gateway.provider is Provider.ANTHROPIC
+def test_the_default_is_free() -> None:
+    gateway = connect({"GEMINI_API_KEY": KEY})
+    assert (gateway.model, gateway.effort) == ("gemini-3.5-flash-lite", Effort.MEDIUM)
+    assert gateway.provider is Provider.GOOGLE
+
+
+def test_claude_can_still_be_chosen() -> None:
+    chosen = {"NIGHTSHIFT_LLM_MODEL": "claude-haiku-5-5", "ANTHROPIC_API_KEY": KEY}
+    assert connect(chosen).provider is Provider.ANTHROPIC
 
 
 def test_the_environment_chooses_the_model() -> None:
@@ -117,11 +122,12 @@ def test_the_environment_chooses_the_model() -> None:
 @pytest.mark.parametrize(
     ("environment", "problem"),
     [
-        ({}, "ANTHROPIC_API_KEY"),
-        ({"ANTHROPIC_API_KEY": "  "}, "ANTHROPIC_API_KEY"),
+        ({}, "GEMINI_API_KEY"),
+        ({"GEMINI_API_KEY": "  "}, "GEMINI_API_KEY"),
+        ({"ANTHROPIC_API_KEY": KEY}, "GEMINI_API_KEY"),
         (
-            {"NIGHTSHIFT_LLM_MODEL": "gemini-3.5-flash-lite", "ANTHROPIC_API_KEY": KEY},
-            "GEMINI_API_KEY",
+            {"NIGHTSHIFT_LLM_MODEL": "claude-haiku-5-5", "GEMINI_API_KEY": KEY},
+            "ANTHROPIC_API_KEY",
         ),
         ({"NIGHTSHIFT_LLM_MODEL": "gpt", "ANTHROPIC_API_KEY": KEY}, "no price"),
         (
@@ -157,18 +163,21 @@ def reply_to(request: httpx2.Request) -> httpx2.Response:
 def test_recorded_calls_replay_without_a_key_or_a_network(tmp_path: Path) -> None:
     path = tmp_path / "calls.jsonl"
     request = REQUEST.model_copy(update={"model": "claude-haiku-5-5"})
+    claude = {"NIGHTSHIFT_LLM_MODEL": "claude-haiku-5-5"}
     recording = connect(
-        {"ANTHROPIC_API_KEY": KEY}, record=path, network=httpx2.MockTransport(reply_to)
+        {**claude, "ANTHROPIC_API_KEY": KEY},
+        record=path,
+        network=httpx2.MockTransport(reply_to),
     )
     first = recording.attempt(request, HELD, 1, 30)
     assert KEY not in path.read_text(encoding="utf-8")
     assert json.loads(path.read_text(encoding="utf-8"))["status"] == 200
-    second = connect({}, replay=path).attempt(request, HELD, 1, 30)
+    second = connect(claude, replay=path).attempt(request, HELD, 1, 30)
     assert second.reply == first.reply
     assert second.reply is not None
     assert second.reply.ending is Ending.ANSWER
     # Another request isn't answered from the recording.
-    other = connect({}, replay=path).attempt(
+    other = connect(claude, replay=path).attempt(
         request.model_copy(update={"system": "other"}), HELD, 1, 30
     )
     assert (other.reply, other.retry) == (None, False)

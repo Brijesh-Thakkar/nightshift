@@ -22,6 +22,7 @@ DIRECTORIES = (
     "packages/telemetry",
     "packages/agent",
     "packages/evals",
+    "packages/runs",
     "lab/services",
     "lab/deploy",
     "lab/faults",

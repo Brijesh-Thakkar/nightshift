@@ -26,6 +26,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - /apps/api
+      - /apps/worker
       - /lab/deploy
       - /lab/deploy/manifests/shop
       - /lab/deploy/manifests/telemetry

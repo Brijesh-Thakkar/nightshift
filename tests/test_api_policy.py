@@ -23,6 +23,11 @@ EXPECTED = {
     ("/healthz", "GET", Policy.PLATFORM),
     ("/readyz", "GET", Policy.PLATFORM),
     ("/api/v1/status", "GET", Policy.PUBLIC),
+    ("/api/v1/incidents", "GET", Policy.PUBLIC),
+    ("/api/v1/runs", "POST", Policy.PUBLIC),
+    ("/api/v1/runs/{run_id}", "GET", Policy.PUBLIC),
+    ("/api/v1/runs/{run_id}/events", "GET", Policy.PUBLIC),
+    ("/api/v1/benchmarks", "GET", Policy.PUBLIC),
 }
 
 

@@ -148,7 +148,7 @@ class Script:
 
 
 def fake_gateway(script: Callable[[Request], Reply | CallFailed]) -> Gateway:
-    return Gateway(FakeAdapter(script), FAKE_MODEL, price=FAKE_PRICE)
+    return Gateway(FakeAdapter(script), FAKE_MODEL, price=FAKE_PRICE, clock=lambda: 0.0)
 
 
 def requests_of(gateway: Gateway) -> list[Request]:

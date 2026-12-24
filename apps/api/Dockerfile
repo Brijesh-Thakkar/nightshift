@@ -16,10 +16,12 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
 COPY pyproject.toml uv.lock ./
 COPY apps/api/pyproject.toml apps/api/
 COPY packages/core/pyproject.toml packages/core/
+COPY packages/runs/pyproject.toml packages/runs/
 # uv checks every package against its hash in uv.lock. --locked can't be used,
 # because it needs the manifests of all workspace members. CI checks the lock itself.
 RUN uv sync --frozen --no-dev --package nightshift-api --no-install-workspace
 COPY packages/core/src packages/core/src
+COPY packages/runs/src packages/runs/src
 COPY apps/api/src apps/api/src
 RUN uv sync --frozen --no-dev --package nightshift-api --no-editable
 

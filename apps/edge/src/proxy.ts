@@ -1,23 +1,33 @@
 import { errorResponse, jsonResponse, newRequestId } from "./responses";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, sign } from "./signature";
+import { readStart } from "./start";
 
 export const TIMEOUT_MS = 8000;
 export const MAX_RESPONSE_BYTES = 64 * 1024;
 
-/** The only requests that reach the API: a method and an exact path. */
-const ALLOWED = new Set(["GET /api/v1/status"]);
+const RUN = String.raw`/api/v1/runs/run_[0-9a-f]{32}`;
 
-type Failure =
+/** The only reads that reach the API. A start goes through start.ts. */
+const READS = [
+  /^\/api\/v1\/(status|incidents|benchmarks)$/,
+  new RegExp(`^${RUN}$`),
+  new RegExp(String.raw`^${RUN}/events(\?after=[0-9]{1,6})?$`),
+];
+const START = "/api/v1/runs";
+
+export type Failure =
   | "bad_settings"
   | "network_error"
   | "timeout"
   | "redirect"
   | "signature_refused"
   | "not_json"
-  | "too_large";
+  | "too_large"
+  | "no_visitor_address"
+  | "challenge_unavailable";
 
 /** A failed call. The reason goes to the log and never to the visitor. */
-class UpstreamError extends Error {
+export class UpstreamError extends Error {
   readonly reason: Failure;
 
   constructor(reason: Failure) {
@@ -33,11 +43,22 @@ export async function handleApi(
 ): Promise<Response> {
   const { pathname, search } = new URL(request.url);
   const target = pathname + search;
-  if (!ALLOWED.has(`${request.method} ${target}`)) {
+  const isStart = request.method === "POST" && target === START;
+  const isRead =
+    request.method === "GET" && READS.some((read) => read.test(target));
+  if (!isStart && !isRead) {
     return errorResponse("not_found");
   }
   try {
-    return await callApi(request.method, target, env, timeoutMs);
+    if (!isStart) {
+      return await callApi("GET", target, new Uint8Array(), env, timeoutMs);
+    }
+    const start = await readStart(request, env, timeoutMs);
+    if (typeof start === "string") {
+      return errorResponse(start);
+    }
+    const body = new TextEncoder().encode(JSON.stringify(start));
+    return await callApi("POST", START, body, env, timeoutMs);
   } catch (error) {
     const requestId = newRequestId();
     const reason =
@@ -58,6 +79,7 @@ export async function handleApi(
 async function callApi(
   method: string,
   target: string,
+  body: Uint8Array<ArrayBuffer>,
   env: Env,
   timeoutMs: number,
 ): Promise<Response> {
@@ -67,7 +89,7 @@ async function callApi(
     timestamp,
     method,
     target,
-    body: new Uint8Array(),
+    body,
   }).catch(() => {
     throw new UpstreamError("bad_settings");
   });
@@ -78,7 +100,9 @@ async function callApi(
     headers: {
       [TIMESTAMP_HEADER]: String(timestamp),
       [SIGNATURE_HEADER]: signature,
+      ...(method === "POST" && { "Content-Type": "application/json" }),
     },
+    ...(method === "POST" && { body }),
     redirect: "manual",
     signal,
   }).catch(() => {
@@ -86,8 +110,8 @@ async function callApi(
   });
   try {
     checkAnswer(response);
-    const body = await readBody(response, signal);
-    return jsonResponse(response.status, body, readRequestId(response));
+    const answer = await readBody(response, signal);
+    return jsonResponse(response.status, answer, readRequestId(response));
   } catch (error) {
     // Close the connection, and don't let a failure here hide the first one.
     await response.body?.cancel().catch(() => undefined);
@@ -96,7 +120,7 @@ async function callApi(
 }
 
 /** Accept only an origin, over HTTPS unless it is this machine. */
-function parseOrigin(value: string): string {
+export function parseOrigin(value: string): string {
   const url = URL.parse(value);
   const isSafe =
     url?.protocol === "https:" ||

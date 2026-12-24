@@ -21,4 +21,4 @@
 
 From `packages/telemetry` it may import only `answer`, `toolbox` and `triage`. [ADR 0010](../../docs/adr/0010-agent.md) has the reasons.
 
-The model is chosen in the environment with `NIGHTSHIFT_LLM_MODEL` and `NIGHTSHIFT_LLM_EFFORT`. The key is read from `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, and from nowhere else.
+The model is chosen in the environment with `NIGHTSHIFT_LLM_MODEL` and `NIGHTSHIFT_LLM_EFFORT`. The key is read from `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, and from nowhere else. Without a choice the model is `gemini-3.5-flash-lite`, which has a free tier. Nothing needs the key for Claude.

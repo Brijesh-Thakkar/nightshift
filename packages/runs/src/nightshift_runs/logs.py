@@ -7,12 +7,14 @@ from datetime import UTC, datetime
 
 FIELDS = (
     "method", "route", "status", "duration_ms", "error_type", "error_at",
-    "reason",
+    "reason", "state", "attempt", "span",
 )  # fmt: skip
 
 
 # Set for the length of one request, so every line logged during it has the ID.
 current_request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
+# Set while a service works on one run. The ID is random and says nothing by itself.
+current_run_id: ContextVar[str | None] = ContextVar("run_id", default=None)
 
 
 class JsonFormatter(logging.Formatter):
@@ -33,6 +35,9 @@ class JsonFormatter(logging.Formatter):
         request_id = current_request_id.get()
         if request_id is not None:
             line["request_id"] = request_id
+        run_id = current_run_id.get()
+        if run_id is not None:
+            line["run_id"] = run_id
         if record.exc_info and record.exc_info[0]:
             line["error_type"] = record.exc_info[0].__name__
         for name in FIELDS:
@@ -53,4 +58,5 @@ def configure_logging() -> None:
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())
     logging.basicConfig(level=logging.WARNING, handlers=[handler], force=True)
-    logging.getLogger("nightshift_api").setLevel(logging.INFO)
+    for name in ("nightshift_api", "nightshift_runs", "nightshift_worker"):
+        logging.getLogger(name).setLevel(logging.INFO)

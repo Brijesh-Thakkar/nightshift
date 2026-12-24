@@ -12,13 +12,16 @@ Run the commands in Cloud Shell, in the repository. If it is a new session, do s
 |---|---|---|
 | `api-database-url` | Secret Manager | `api-runtime` |
 | `edge-hmac-key` | Secret Manager, and `EDGE_HMAC_KEY` in the Worker | `api-runtime`, and the Worker |
+| `worker-database-url` | Secret Manager | `worker-runtime` |
+| `llm-api-key` | Secret Manager | `worker-runtime` |
+| `TURNSTILE_SECRET_KEY` | Cloudflare only | The Worker |
 | The Neon owner's password | Neon only | You |
 
 Nothing else is stored. The migrator gets a new password for each migration, and GitHub signs in with a token that lasts minutes.
 
 ## Use a new version
 
-A new secret version does nothing until a revision uses it. OpenTofu creates that revision, but leaves the traffic where it is. Both rotations below need these commands:
+A new secret version does nothing until a revision uses it. OpenTofu creates that revision, but leaves the traffic where it is. The rotations below need these commands. For a secret of the worker, write `worker` in place of `api`:
 
 ```sh
 .tools/bin/tofu -chdir=infra apply
@@ -30,18 +33,19 @@ gcloud run services update-traffic api --region=us-east1 --to-revisions="$revisi
 
 The plan must show one change to the service, and no deletion or replacement. The revision must be a new one. If it isn't, the new revision didn't start, so read its logs before moving traffic.
 
-## The API's database password
+## The database passwords of the API and the worker
 
-The old password stops working as soon as the new one is set. The API can't open new connections until you finish, so expect a few minutes without a database.
+Both change together. The old ones stop working as soon as the new ones are set. Neither service can open new connections until you finish, so expect a few minutes without a database. A running investigation fails.
 
-1. Run `make prod-db`. It prints the new version.
-2. Set `database_url_version` to it in `infra/terraform.tfvars`.
-3. Do the steps in "Use a new version". Don't run the deploy workflow instead. Its schema check can't pass while the API has no database.
+1. Run `make prod-db`. It prints two new versions.
+2. Set `database_url_version` and `worker_database_url_version` to them in `infra/terraform.tfvars`.
+3. Do the steps in "Use a new version" for both services. Don't run the deploy workflow instead. Its schema check can't pass while the API has no database.
 4. Open the site. It must show a working database.
 5. Destroy the old version:
 
 ```sh
 gcloud secrets versions destroy OLD_VERSION --secret=api-database-url
+gcloud secrets versions destroy OLD_VERSION --secret=worker-database-url
 ```
 
 ## The signing key
@@ -60,6 +64,18 @@ gcloud secrets versions destroy OLD_VERSION --secret=edge-hmac-key
 ```
 
 If the key has leaked, don't pause between these steps. Whoever has it can sign requests until step 5 is done.
+
+## The key of the LLM provider
+
+1. If it has leaked, run `make prod-llm-off` first.
+2. Create a new key in AI Studio, in the same project, and delete the old one there.
+3. Run `make prod-llm-key`, and set `llm_api_key_version` to the version that it prints.
+4. Do the steps in "Use a new version" for `worker`. Then run `make prod-llm-on`.
+5. Destroy the old version of `llm-api-key`.
+
+## The Turnstile secret
+
+In Cloudflare, open the widget and choose **Rotate secret key**. The old one works for two more hours. Put the new one into the Worker's secret `TURNSTILE_SECRET_KEY`, and deploy that change.
 
 ## The Neon owner's password
 

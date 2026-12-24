@@ -23,11 +23,12 @@ def test_upgrade_downgrade_and_upgrade_again(postgres: LocalPostgres) -> None:
     create_api_database(postgres, "migration_cycle")
     assert tables(postgres, "migration_cycle") == []
     migrate(postgres, "migration_cycle", "upgrade", "head")
-    assert tables(postgres, "migration_cycle") == ["alembic_version", "settings"]
+    everything = tables(postgres, "migration_cycle")
+    assert {"alembic_version", "settings"} < set(everything)
     migrate(postgres, "migration_cycle", "downgrade", "base")
     assert tables(postgres, "migration_cycle") == ["alembic_version"]
     migrate(postgres, "migration_cycle", "upgrade", "head")
-    assert tables(postgres, "migration_cycle") == ["alembic_version", "settings"]
+    assert tables(postgres, "migration_cycle") == everything
 
 
 def test_migrator_owns_the_database(postgres: LocalPostgres, database: str) -> None:

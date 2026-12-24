@@ -16,8 +16,12 @@ from nightshift_agent.gateway.adapter import CallFailed
 from nightshift_agent.gateway.fake import answer
 from nightshift_agent.gateway.gateway import Gateway
 from nightshift_agent.gateway.messages import Ending, Reply, Request
+from nightshift_agent.pace import WINDOW_S, LocalPace
+from nightshift_agent.store import FileStore
 from nightshift_evals import __main__ as command
-from nightshift_evals.protection import LOG
+from nightshift_evals.agent_runner import run_system
+from nightshift_evals.dataset import Split
+from nightshift_evals.protection import LOG, load_allowed
 from nightshift_evals.report import build_report
 from nightshift_evals.results import load_results
 from nightshift_evals.runs import Outcome
@@ -43,8 +47,9 @@ def model(monkeypatch: pytest.MonkeyPatch) -> Callable[[Reaction], Gateway]:
 
 
 def run_agent(repo: Path, *extra: str, split: str = "dev", usd: str = "1") -> int:
+    fast = ("--max-usd", usd, "--requests-per-minute", "0")
     return command.main(
-        ["--repo", str(repo), "run-agent", "--split", split, "--max-usd", usd, *extra]
+        ["--repo", str(repo), "run-agent", "--split", split, *fast, *extra]
     )
 
 
@@ -95,6 +100,41 @@ def test_failed_and_refused_runs_count_as_wrong(
     assert scored.parts[Metric.AC1] == 0
 
 
+def test_the_free_tier_is_paced_by_default(
+    repo: Path, model: Callable[[Reaction], Gateway], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[LocalPace | None] = []
+    monkeypatch.setattr(
+        command, "run_system", lambda *arguments: given.append(arguments[-1])
+    )
+    monkeypatch.setattr(command, "save_results", lambda *_: "nothing")
+    model(Script([ANSWER]))
+    arguments = ["--repo", str(repo), "run-agent", "--split", "dev", *ONE]
+    assert command.main([*arguments, "--max-usd", "1"]) == 0
+    assert isinstance(given[0], LocalPace)
+
+
+def test_a_run_waits_until_the_one_before_no_longer_counts(
+    repo: Path, model: Callable[[Reaction], Gateway]
+) -> None:
+    """Otherwise a run's place in the list would change its result."""
+    clock = [0.0]
+    waited: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waited.append(seconds)
+        clock[0] += seconds
+
+    pace = LocalPace(10, 200_000, lambda: clock[0])
+    dataset, state = load_allowed(
+        repo, repo / "bundles", Split.DEV, ["b4-react"], False
+    )
+    store = FileStore(repo / "store")
+    gateway = model(Script([ANSWER]))
+    run_system(SYSTEMS["b4-react"], gateway, dataset, state, store, 3, pace, sleep)
+    assert waited == [0.0, WINDOW_S, WINDOW_S]
+
+
 # The budget of the whole command
 
 
@@ -126,10 +166,10 @@ def test_the_budget_is_a_real_amount(
 def test_no_key(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for name in ("ANTHROPIC_API_KEY", "NIGHTSHIFT_LLM_MODEL"):
+    for name in ("GEMINI_API_KEY", "NIGHTSHIFT_LLM_MODEL"):
         monkeypatch.delenv(name, raising=False)
     assert run_agent(repo) == 1
-    assert "ANTHROPIC_API_KEY isn't set" in capsys.readouterr().err
+    assert "GEMINI_API_KEY isn't set" in capsys.readouterr().err
 
 
 def test_no_incident(

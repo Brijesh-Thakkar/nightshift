@@ -1,4 +1,8 @@
-"""Run the whole site: Postgres, the API and the edge Worker (`make dev`)."""
+"""Run the whole site (`make dev`): Postgres, the API, the edge and the agent worker.
+
+A visitor can start a run of a made-up incident. A script answers instead of a model,
+and two stand-ins take the place of Google and Turnstile, so nothing leaves the machine.
+"""
 
 import importlib.util
 import os
@@ -19,9 +23,10 @@ from dev_api import (
     serve,
     stop_on_signals,
 )
+from dev_worker import CHALLENGE_PORT, local_worker
 from local_postgres import ROOT, signals_held
 
-from nightshift_api.logs import configure_logging
+from nightshift_runs.logs import configure_logging
 
 EDGE = ROOT / "apps" / "edge"
 WRANGLER = ROOT / "node_modules" / "wrangler" / "bin" / "wrangler.js"
@@ -65,13 +70,18 @@ def start_worker(node: Path, key: str) -> subprocess.Popen[bytes]:
             "--ip", HOST, "--port", str(SITE_PORT),
             "--inspector-ip", HOST, "--inspector-port", "0",
             "--var", f"API_ORIGIN:http://{HOST}:{PORT}",
+            "--var", f"TURNSTILE_ORIGIN:http://{HOST}:{CHALLENGE_PORT}",
             "--show-interactive-dev-session=false",
             "--log-level", "warn",
         ],
         cwd=EDGE,
         stdin=subprocess.DEVNULL,
         # The environment, unlike an argument, is hidden from other users.
-        env={**os.environ, "EDGE_HMAC_KEY": key},
+        env={
+            **os.environ,
+            "EDGE_HMAC_KEY": key,
+            "TURNSTILE_SECRET_KEY": "local",
+        },
         start_new_session=True,
     )  # fmt: skip
 
@@ -103,7 +113,11 @@ def main() -> None:
     configure_logging()
     report_leftovers()
     key = secrets.token_hex(32)
-    with local_api(key) as app, edge_worker(key):
+    with (
+        local_worker() as worker,
+        local_api(key, worker.open) as app,
+        edge_worker(key),
+    ):
         print(f"Site on http://{HOST}:{SITE_PORT}. Press Ctrl+C to stop.", flush=True)
         serve(app)
 
