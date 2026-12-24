@@ -1,24 +1,25 @@
 """Reads one incident out of Prometheus, Loki, Jaeger and the change log.
 
 Everything is mapped to the names in telemetry_schema.yaml. What the schema doesn't know
-is an error, because the agent would only see a placeholder. The payment company is an
-outsider: its pods and logs are left out, as a real shop couldn't see them either.
+is an error, because the agent would only see a placeholder. `check_names` reports
+all of them at once, because the next try takes twenty minutes. The payment company is
+an outsider: its pods and logs are left out, as a real shop couldn't see them either.
 """
 
 import hashlib
 import json
 import math
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 from urllib.parse import urlencode
 
 from nightshift_core.components import ComponentId
 from nightshift_recorder.metrics import METRICS, STEP_S, Metric
 from nightshift_recorder.settings_text import settings_text
 from nightshift_telemetry.redaction import redact
-from nightshift_telemetry.schema import SCHEMA, Section
+from nightshift_telemetry.schema import SCHEMA, TEMPLATES, Rule, Section
 
 MAX_VALUE = 256
 LOG_PAGE = 5000
@@ -31,7 +32,8 @@ OUTSIDER = ComponentId.PAYMENT_PROVIDER.value
 FIRST_SERVICES = ("gateway", "checkout", "inventory", "notifier")
 # What the Collector and Loki add to each line, and what has a column of its own.
 NOT_FIELDS = {
-    "detected_level", "event", "flags", "observed_timestamp", "scope_name",
+    "detected_level", "event", "flags", "observed_timestamp",
+    "scope_name",
     "service_instance_id", "service_name", "service_namespace", "service_version",
     "severity_number", "severity_text", "span_id", "telemetry_sdk_language",
     "telemetry_sdk_name", "telemetry_sdk_version", "trace_id",
@@ -127,7 +129,7 @@ def read_metrics(
             service = labels.pop("service_name", "")
             if service not in COMPONENTS:
                 continue
-            shown = {metric.labels[k]: v for k, v in labels.items() if v}
+            shown = {metric.labels.get(k, k): v for k, v in labels.items() if v}
             rows.extend(
                 {
                     "ts": moment(time),
@@ -188,7 +190,6 @@ def log_entries(
 
 
 def read_logs(loki: Source, start: float, end: float) -> list[Row]:
-    known = SCHEMA.sections[Section.LOG_FIELDS]
     rows: list[Row] = []
     query = '{service_name=~".+"} | event!=""'
     for time, labels in log_entries(loki, query, start, end):
@@ -196,8 +197,6 @@ def read_logs(loki: Source, start: float, end: float) -> list[Row]:
         if service not in COMPONENTS or service == OUTSIDER:
             continue
         fields = {k: v for k, v in labels.items() if k not in NOT_FIELDS and v}
-        if unknown := sorted(set(fields) - set(known)):
-            raise RecordError(f"log fields without an entry in the schema: {unknown}")
         rows.append(
             {
                 "ts": moment(time / 1e9),
@@ -332,6 +331,39 @@ def read_changes(
         for change in changes
         if start <= change.time.timestamp() <= end
     ]
+
+
+# Names
+
+
+def check_names(tables: Tables) -> None:
+    """Raise one error with every name that isn't in the schema."""
+    metrics = [*tables.metrics, *tables.recovery]
+    found: dict[str, tuple[set[object], Collection[str]]] = {
+        "metric": ({row["metric"] for row in metrics}, SCHEMA.metrics),
+        "metric label": (_keys(metrics, "labels"), _known(Section.METRIC_LABELS)),
+        "log message": ({row["template_id"] for row in tables.logs}, TEMPLATES),
+        "log field": (_keys(tables.logs, "fields"), _known(Section.LOG_FIELDS)),
+        "pod reason": (
+            {row["reason"] for row in tables.k8s},
+            _known(Section.POD_FIELDS)["reason"].values or (),
+        ),
+    }
+    lines = [
+        f"{kind}: {', '.join(sorted(map(str, unknown)))}"
+        for kind, (names, known) in found.items()
+        if (unknown := names - set(known))
+    ]
+    if lines:
+        raise RecordError("\n".join(["names without an entry in the schema", *lines]))
+
+
+def _known(section: Section) -> Mapping[str, Rule]:
+    return SCHEMA.sections[section]
+
+
+def _keys(rows: Sequence[Row], column: str) -> set[object]:
+    return {name for row in rows for name in cast("dict[str, str]", row[column])}
 
 
 # Traces

@@ -57,6 +57,7 @@ class World:
         self.visits: list[str] = []
         self.relies_on_cache = False
         self.answers = 200
+        self.log_labels: dict[str, str] = {}
 
     # The stage
 
@@ -141,7 +142,8 @@ class Store:
             if "event" not in str(query["query"]) or "k8s" in str(query["query"]):
                 return {"data": {"result": []}}
             stream = {"service_name": "gateway", "event": "request_handled",
-                      "status": "200", "severity_text": "INFO"}  # fmt: skip
+                      "status": "200", "severity_text": "INFO",
+                      **self.world.log_labels}  # fmt: skip
             line = {"stream": stream, "values": [[str(int(query["start"]) + 5), ""]]}
             return {"data": {"result": [line]}}
         text, step = str(query["query"]), float(query["step"])
@@ -298,6 +300,19 @@ def test_the_log_of_the_pilot_explains_a_failure(
     world.broken = "prepare"
     record(recording(world, tmp_path))
     assert "F??: deployment/payment: refused" in capsys.readouterr().out
+
+
+def test_unknown_names_fail_after_everything_was_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world = World(make_plan(Split.PILOT, 1, 0))
+    world.log_labels = {"first_name": "1", "second_name": "2"}
+    outcome = record(recording(world, tmp_path))
+    text = capsys.readouterr().out
+    assert outcome.reason is Reason.CRASHED
+    assert "log field: first_name, second_name" in outcome.detail
+    assert text.index("rows:") < text.index("Rejected at 'Read what was recorded'")
+    assert not (tmp_path / "bundles").exists()
 
 
 def test_the_test_split_is_refused() -> None:

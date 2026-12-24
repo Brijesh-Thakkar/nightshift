@@ -48,6 +48,7 @@ from nightshift_recorder.export import (
     RecordError,
     Tables,
     TraceReader,
+    check_names,
     missing_metrics,
     read_changes,
     read_events,
@@ -368,6 +369,7 @@ class Recording:
         print(f"  rows: {sizes}", flush=True)
         if missing := missing_metrics(tables.metrics):
             print(f"  metrics without any value: {', '.join(missing)}", flush=True)
+        check_names(tables)
         return tables
 
     def label(self, incident_id: str, measured: Impact | None) -> Label:

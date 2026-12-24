@@ -18,7 +18,9 @@ from nightshift_recorder import export
 from nightshift_recorder.export import (
     PodNames,
     RecordError,
+    Tables,
     TraceReader,
+    check_names,
     missing_metrics,
     read_changes,
     read_events,
@@ -103,6 +105,13 @@ def test_metrics_get_their_own_names_and_lose_what_is_no_number() -> None:
     assert "http.server.requests" not in missing_metrics([row])
 
 
+def test_a_label_without_a_name_is_kept_for_the_report() -> None:
+    answer = matrix(({"service_name": "cart", "pod": "x"}, [(START, "1")]))
+    rows = read_metrics(Store(lambda *_: answer), START, END, METRICS[:1])
+    with pytest.raises(RecordError, match="metric label: pod"):
+        check_names(Tables(metrics=rows))
+
+
 def test_nothing_from_inside_the_payment_company_is_read() -> None:
     inside = [m for m in METRICS if "container_" in m.query or "k8s_" in m.query]
     assert len(inside) >= 7
@@ -135,9 +144,30 @@ def test_a_log_line_keeps_its_fields_and_loses_secrets() -> None:
     assert row["trace_id"] == "ab" * 16
 
 
-def test_a_log_field_that_nobody_declared_stops_the_recording() -> None:
-    with pytest.raises(RecordError, match="new_thing"):
-        read_logs(Store(lambda *_: streams((START, line(new_thing="1")))), START, END)
+def test_every_unknown_name_is_reported_at_once() -> None:
+    def metric(name: str, **labels: str) -> dict[str, object]:
+        return {"metric": name, "labels": labels}
+
+    tables = Tables(
+        metrics=[metric("orders", result="ok"), metric("new.metric", new_label="x")],
+        recovery=[metric("later.metric")],
+        logs=[
+            {"template_id": "request_handled", "fields": {"field_a": "", "status": ""}},
+            {"template_id": "new_message", "fields": {"field_b": "", "field_c": ""}},
+            {"template_id": "request_handled", "fields": {"field_d": ""}},
+        ],
+        k8s=[{"reason": "Killing"}, {"reason": "NewReason"}],
+    )
+    with pytest.raises(RecordError) as error:
+        check_names(tables)
+    assert str(error.value).splitlines() == [
+        "names without an entry in the schema",
+        "metric: later.metric, new.metric",
+        "metric label: new_label",
+        "log message: new_message",
+        "log field: field_a, field_b, field_c, field_d",
+        "pod reason: NewReason",
+    ]
 
 
 def test_the_payment_companys_logs_are_left_out() -> None:
@@ -172,6 +202,18 @@ def test_pod_events_lose_the_real_names_and_messages() -> None:
     [row] = read_events(Store(lambda *_: streams((START, found))), START, END, names)
     assert row["pod"] == "checkout-1" and row["kind"] == "probe"
     assert "7d9c6b5f4" not in json.dumps(row)
+
+
+def test_the_reasons_of_a_normal_run_are_known() -> None:
+    """The first run on a cluster had these events. The Collector's documentation lists
+    the states. It has two more, for a container that can't be set up. No plan causes
+    these, so such an incident is rejected."""
+    events = "Created Killing Pulled ScalingReplicaSet Scheduled Started"
+    events += " SuccessfulCreate SuccessfulDelete Unhealthy"
+    states = "ContainerCreating CrashLoopBackOff Completed"
+    states += " ErrImagePull Error ImagePullBackOff OOMKilled"
+    known = [{"reason": reason} for reason in f"{events} {states}".split()]
+    check_names(Tables(k8s=known))  # type: ignore[arg-type]
 
 
 def test_only_changes_of_a_pods_state_are_kept() -> None:
