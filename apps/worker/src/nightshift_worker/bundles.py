@@ -2,28 +2,45 @@
 
 The image holds the SHA-256 of each manifest that may be used, and a manifest holds the
 SHA-256 of every other file. So whoever controls the host, the network or the database
-can't change what the agent sees. Labels aren't on the host at all.
+can't change what the agent sees. Labels are never published there.
 """
 
 import hashlib
 import json
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Annotated, Protocol
+from typing import Annotated, Protocol, Self
+from urllib.parse import urlsplit
 
 import httpx2
-from pydantic import Field, TypeAdapter, ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from nightshift_core.manifest import Manifest
-from nightshift_core.model import IncidentId, Sha256
+from nightshift_core.model import IncidentId, Sha256, StrictModel
 from nightshift_telemetry.bundle import MANIFEST, MAX_BUNDLE_BYTES, MAX_JSON_BYTES
 
 PINS = Path(__file__).with_name("bundles.json")
-TIMEOUT_S = 20.0
+# Fixed here, so no setting, visitor or incident can choose another place.
+RELEASES = "https://github.com/Brijesh-Thakkar/nightshift/releases/download"
+RELEASE_FILES = "release-assets.githubusercontent.com"
+TIMEOUT_S = 10.0  # Without any byte.
+FILE_TIMEOUT_S = 30.0  # For a whole file.
 
-_PINS = TypeAdapter(dict[IncidentId, Annotated[Sha256, Field()]])
+
+class Pins(StrictModel):
+    """bundles.json: the release with the files, and the hash of each manifest."""
+
+    release: Annotated[str, Field(pattern=r"^bundles-[0-9]{1,4}$")] | None
+    incidents: dict[IncidentId, Sha256]
+
+    @model_validator(mode="after")
+    def _incidents_need_a_release(self) -> Self:
+        if self.incidents and self.release is None:
+            raise ValueError("incidents without a release")
+        return self
 
 
 class BundleDamaged(Exception):
@@ -40,16 +57,16 @@ class BundleSource(Protocol):
         ...
 
 
-def read_pins(path: Path = PINS) -> dict[str, str]:
-    return _PINS.validate_json(path.read_bytes())
+def read_pins(path: Path = PINS) -> Pins:
+    return Pins.model_validate_json(path.read_bytes())
 
 
 @contextmanager
 def checked_bundle(
-    source: BundleSource, pins: dict[str, str], incident_id: str, manifest_sha256: str
+    source: BundleSource, pins: Pins, incident_id: str, manifest_sha256: str
 ) -> Iterator[Path]:
     """Yield the folder of a bundle, which is deleted afterwards."""
-    if pins.get(incident_id) != manifest_sha256:
+    if pins.incidents.get(incident_id) != manifest_sha256:
         raise BundleDamaged("the incident isn't pinned with this hash")
     with TemporaryDirectory(prefix="nightshift-") as folder:
         yield source.fetch(incident_id, manifest_sha256, Path(folder))
@@ -72,18 +89,21 @@ class FolderSource:
         return _fetch(read, incident_id, manifest_sha256, into)
 
 
-class HttpSource:
-    """Bundles from one fixed host. Nothing else can choose an address (SEC-17)."""
+class ReleaseSource:
+    """Bundles from the releases of our own repository, and from nowhere else (SEC-17).
+
+    Nothing but this code chooses the address. A release costs nothing to host, unlike
+    a storage bucket, which needs a bank card (docs/adr/0012-runs.md).
+    """
 
     def __init__(
-        self, origin: str, transport: httpx2.BaseTransport | None = None
+        self, release: str, transport: httpx2.BaseTransport | None = None
     ) -> None:
-        self._origin = origin
+        self._release = release
         self._transport = transport
 
     def fetch(self, incident_id: str, manifest_sha256: str, into: Path) -> Path:
         with httpx2.Client(
-            base_url=self._origin,
             timeout=TIMEOUT_S,
             follow_redirects=False,
             trust_env=False,
@@ -91,26 +111,58 @@ class HttpSource:
         ) as client:
 
             def read(name: str, limit: int) -> bytes:
-                return _get(client, f"/bundles/{manifest_sha256}/{name}", limit)
+                file = asset_name(incident_id, name)
+                url = f"{RELEASES}/{self._release}/{file}"
+                return _get(client, url, limit)
 
             return _fetch(read, incident_id, manifest_sha256, into)
 
 
-def _get(client: httpx2.Client, path: str, limit: int) -> bytes:
-    """Read at most one byte more than the limit, whatever the host claims."""
-    body = bytearray()
+def asset_name(incident_id: str, name: str) -> str:
+    """A release has no folders, so the incident is part of each file's name."""
+    return f"{incident_id}.{name}"
+
+
+def _get(client: httpx2.Client, url: str, limit: int) -> bytes:
+    """GitHub answers with one redirect to its host for files. No other is followed."""
+    deadline = time.monotonic() + FILE_TIMEOUT_S
     try:
-        with client.stream("GET", path) as response:
-            if response.status_code == 429 or response.status_code >= 500:
-                raise BundleUnavailable(f"HTTP {response.status_code}")
-            if response.status_code != 200:
-                raise BundleDamaged(f"HTTP {response.status_code}")
-            for chunk in response.iter_bytes():
-                body += chunk
-                if len(body) > limit:
-                    break
+        with client.stream("GET", url) as response:
+            if response.status_code != 302:
+                return _read(response, limit, deadline)
+            target = _allowed(response.headers.get("Location", ""))
+        with client.stream("GET", target) as response:
+            return _read(response, limit, deadline)
     except httpx2.HTTPError as error:
         raise BundleUnavailable(type(error).__name__) from None
+
+
+def _allowed(location: str) -> str:
+    """The address holds a short-lived signature, so it is never logged."""
+    try:
+        parts = urlsplit(location)
+        port = parts.port
+    except ValueError:
+        raise BundleDamaged("a redirect to nowhere") from None
+    if (parts.scheme, parts.netloc, port) != ("https", RELEASE_FILES, None):
+        raise BundleDamaged("a redirect to another host")
+    return location
+
+
+def _read(response: httpx2.Response, limit: int, deadline: float) -> bytes:
+    """Read at most one chunk more than the limit, whatever the host claims."""
+    status = response.status_code
+    if status == 429 or status >= 500:
+        raise BundleUnavailable(f"HTTP {status}")
+    if status != 200:
+        raise BundleDamaged(f"HTTP {status}")
+    body = bytearray()
+    for chunk in response.iter_bytes():
+        body += chunk
+        if len(body) > limit:
+            break
+        if time.monotonic() > deadline:
+            raise BundleUnavailable("too slow")
     return bytes(body)
 
 
@@ -144,6 +196,6 @@ def _check(name: str, content: bytes, expected: str) -> None:
         raise BundleDamaged(f"{name} doesn't match its SHA-256")
 
 
-def pins_text(pins: dict[str, str]) -> str:
+def pins_text(pins: Pins) -> str:
     """The content of bundles.json."""
-    return json.dumps(dict(sorted(pins.items())), indent=2) + "\n"
+    return json.dumps(pins.model_dump(), indent=2, sort_keys=True) + "\n"

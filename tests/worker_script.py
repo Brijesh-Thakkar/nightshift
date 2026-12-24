@@ -37,7 +37,7 @@ from tool_incident import incident
 from nightshift_agent.gateway.adapter import CallFailed, failed_status
 from nightshift_agent.gateway.gateway import Gateway
 from nightshift_agent.gateway.messages import Reply, Request
-from nightshift_worker.bundles import pins_text
+from nightshift_worker.bundles import Pins, pins_text
 from nightshift_worker.investigation import Job, run
 
 AUDIENCE = "https://worker.example.test"
@@ -153,7 +153,9 @@ def write_incident(root: Path) -> tuple[Path, dict[str, str]]:
 
 
 def write_pins(path: Path, pins: dict[str, str]) -> Path:
-    path.write_text(pins_text(pins), encoding="utf-8")
+    path.write_text(
+        pins_text(Pins(release="bundles-1", incidents=pins)), encoding="utf-8"
+    )
     return path
 
 
