@@ -11,6 +11,10 @@ RUNS_PER_DAY = 15  # Of all visitors together, in a UTC day.
 RUN_COST_NANO = 100_000_000
 DAILY_BUDGET_NANO = 1_000_000_000
 
+# The most requests to the model that one run may make. It has 20 turns, so this leaves
+# ten for retries and restarts. The API sets them aside, and the worker stops there.
+RUN_REQUESTS = 30
+
 # A lease is renewed every few seconds. After a crash, somebody else may go on when it
 # ends. Cloud Tasks waits longer than this before it tries again (infra/queue.tf).
 LEASE = timedelta(seconds=60)
