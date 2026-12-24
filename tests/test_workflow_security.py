@@ -314,6 +314,15 @@ class RecordWorkflowTest(unittest.TestCase):
         self.assertIn("if: always()", label)
         self.assertNotIn("always()", bundle)
 
+    def test_raw_answers_are_kept_only_of_the_sample_and_the_pilot(self) -> None:
+        raw = self.step("name: raw-${{ matrix.number }}")
+        self.assertIn("path: recorded/raw/*.zip\n", raw)
+        self.assertIn("retention-days: 3", raw)
+        self.assertIn(
+            "if: ${{ always() && (env.SPLIT == 'pilot' || env.SPLIT == 'sample') }}",
+            raw,
+        )
+
     def test_the_details_of_the_dataset_never_reach_the_log(self) -> None:
         diagnose = self.step("make lab-diagnose")
         self.assertIn("recorded/private/diagnose.txt", diagnose)
