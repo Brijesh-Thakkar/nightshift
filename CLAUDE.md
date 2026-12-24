@@ -73,6 +73,7 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make lab-traffic`: regenerate the load's catalogue and print how long the stock lasts
 - `make log-templates`: regenerate `lab/services/log_templates.json` and the sanitizer's copy after changing a log call in the shop
 - `make lab-plan SPLIT=dev SEED=1 COUNT=3`: list the numbers that the record workflow would run. This one needs no Docker.
+- `make lab-replay RAW=bundles/raw/123-0.zip`: repeat the export and the checks of a sample or pilot recording that failed, on the raw answers of the stores. This one needs no Docker.
 - `make openapi`: regenerate `apps/api/openapi.json` and the page's types after changing a route or schema
 
 These need Docker, so never run them in the sandbox. The lab workflow runs them in CI. On a laptop they are untested.
