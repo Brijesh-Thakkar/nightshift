@@ -1154,6 +1154,7 @@ dependencies = [
     { name = "nightshift-core" },
     { name = "opentelemetry-sdk" },
     { name = "pydantic" },
+    { name = "pydantic-settings" },
     { name = "sqlalchemy" },
 ]
 
@@ -1162,6 +1163,7 @@ requires-dist = [
     { name = "nightshift-core", editable = "packages/core" },
     { name = "opentelemetry-sdk", specifier = ">=1.46.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
 ]
 
