@@ -17,6 +17,7 @@ from pathlib import Path
 
 import dev
 import pytest
+from deploy import newest_migration
 from local_postgres import (
     CACHE,
     ROOT,
@@ -191,7 +192,7 @@ def test_the_site_works_from_page_to_database(tmp_path: Path) -> None:
             "version": "0.0.0",
             "commit": "dev",
             "database": "ok",
-            "schema_revision": "0001",
+            "schema_revision": newest_migration(),
         }
         assert (status, headers["x-content-type-options"]) == (200, "nosniff")
         # Without the Worker's signature, the API refuses the same request.

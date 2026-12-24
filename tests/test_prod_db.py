@@ -18,6 +18,7 @@ import prod_db
 import psycopg
 import pytest
 from api_database import run_alembic
+from deploy import newest_migration
 from fake_programs import FakePrograms, Rule
 from local_postgres import STOP_SIGNALS, LocalPostgres, local_postgres
 from psycopg import sql
@@ -167,7 +168,7 @@ def test_setup_makes_everything(
             "WHERE datname = 'nightshift'"
         ).fetchone()
     assert owner == (MIGRATOR,)
-    assert revision(postgres) == ("0001",)
+    assert revision(postgres) == (newest_migration(),)
     assert role_state(postgres, MIGRATOR) == LOCKED
     assert role_state(postgres, API) == (True, True)
     # The stored URL is the one that works.
@@ -246,7 +247,7 @@ def test_migrate_uses_a_fresh_password_and_locks_again(
     assert len(set(used)) == 2
     assert role_state(postgres, MIGRATOR) == LOCKED
     assert role_state(postgres, API) == api
-    assert revision(postgres) == ("0001",)
+    assert revision(postgres) == (newest_migration(),)
 
 
 def test_a_failed_migration_leaves_the_migrator_locked(

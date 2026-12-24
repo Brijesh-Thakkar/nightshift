@@ -8,6 +8,7 @@ from collections.abc import Iterator
 
 import httpx
 import pytest
+from deploy import newest_migration
 from fastapi import FastAPI
 from signed_client import EdgeSigner
 from sqlalchemy import text
@@ -19,7 +20,7 @@ from nightshift_api.policy import Policy, access
 from nightshift_api.settings import Settings
 from nightshift_runs.logs import JsonFormatter
 
-HEAD_REVISION = "0001"
+HEAD_REVISION = newest_migration()
 EDGE = EdgeSigner(bytes.fromhex("ab" * 32))
 SECRET = "do-not-print-me"  # noqa: S105  (a marker the tests search for)
 

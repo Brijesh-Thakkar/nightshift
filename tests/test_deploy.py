@@ -23,6 +23,7 @@ REPOSITORY = "us-east1-docker.pkg.dev/example-project/nightshift/api"
 DIGEST = f"{REPOSITORY}@sha256:{'ab' * 32}"
 TAGGED = "https://candidate---api-abc123-ue.a.run.app"
 SITE = "https://site.example.test"
+HEAD = deploy.newest_migration()
 OLD, NEW = "api-00001-old", "api-00002-new"
 ID_TOKEN, ACCESS_TOKEN = "github-token-marker", "google-token-marker"  # noqa: S105
 SHIFT = f"--to-revisions={NEW}=100"
@@ -49,7 +50,7 @@ def answer(status: int, body: object) -> str:
     return f"{json.dumps(body)}\n{status}"
 
 
-def site(commit: str = COMMIT, database: str = "ok", revision: object = "0001") -> str:
+def site(commit: str = COMMIT, database: str = "ok", revision: object = HEAD) -> str:
     return answer(
         200,
         {
@@ -311,7 +312,8 @@ def test_stops_if_the_live_schema_cannot_be_read(fakes: FakePrograms) -> None:
 
 
 def test_reads_the_newest_migration() -> None:
-    assert deploy.newest_migration() == "0001"
+    files = sorted(path.name for path in deploy.MIGRATIONS.glob("0*.py"))
+    assert deploy.newest_migration() == files[-1].partition("_")[0]
 
 
 def test_two_newest_migrations_are_refused(
