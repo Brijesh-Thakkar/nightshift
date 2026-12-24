@@ -116,6 +116,20 @@ def test_a_label_without_a_name_is_kept_for_the_report() -> None:
         check_names(Tables(metrics=rows))
 
 
+def test_a_deleted_pod_is_forgotten_after_half_a_minute() -> None:
+    """Prometheus shows the last value for five minutes. After each new version, the
+    limits and connections of two pods would be added up for that long."""
+    asked = []
+
+    def answer(_: str, query: dict[str, str]) -> object:
+        asked.append(query.get("lookback_delta"))
+        return matrix()
+
+    read_metrics(Store(answer), START, END)
+    read_states(Store(answer), START, END, PodNames())
+    assert set(asked) == {"30"}
+
+
 def test_nothing_from_inside_the_payment_company_is_read() -> None:
     inside = [m for m in METRICS if "container_" in m.query or "k8s_" in m.query]
     assert len(inside) >= 7

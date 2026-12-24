@@ -22,6 +22,9 @@ from nightshift_telemetry.redaction import redact
 from nightshift_telemetry.schema import SCHEMA, TEMPLATES, Rule, Section
 
 MAX_VALUE = 256
+# Every value comes at least each 10 seconds. After three missing ones, it is gone.
+# Without this, Prometheus shows a deleted pod for five more minutes.
+FORGET_S = 30
 LOG_PAGE = 5000
 TRACE_SLICE_S = 10.0
 TRACE_LIMIT = 3000
@@ -105,7 +108,7 @@ def series(
         return []
     answer = prometheus.get(
         "/api/v1/query_range", query=query, start=f"{start:.3f}", end=f"{end:.3f}",
-        step=f"{step:g}",
+        step=f"{step:g}", lookback_delta=FORGET_S,
     )  # fmt: skip
     return [
         (
