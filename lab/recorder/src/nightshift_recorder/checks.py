@@ -17,8 +17,6 @@ from nightshift_telemetry.schema import SCHEMA, TEMPLATES, Section
 from nightshift_telemetry.tables import MAP, TABLES, TEXT
 from nightshift_telemetry.toolbox import TOOLS, Toolbox
 
-MAX_SHOWN = 3
-
 type Problem = tuple[Reason, str]
 type Words = Callable[[str], Sequence[str]]
 
@@ -42,7 +40,8 @@ def check_bundle(
             ]
     except BundleError as error:
         return [(Reason.INVALID, str(error))]
-    return [*found, *_texts(folder, words, passwords)]
+    # Many texts can have the same problem, and one line says it.
+    return list(dict.fromkeys([*found, *_texts(folder, words, passwords)]))
 
 
 def texts(folder: Path) -> Iterator[tuple[str, str]]:
@@ -102,7 +101,7 @@ def _unknown_names(bundle: Bundle) -> list[Problem]:
         "pod reason": {event.reason for event in bundle.pod_events()} - reasons,
     }
     return [
-        (Reason.UNKNOWN_NAME, f"{kind}: {', '.join(sorted(names)[:MAX_SHOWN])}")
+        (Reason.UNKNOWN_NAME, f"{kind}: {', '.join(sorted(names))}")
         for kind, names in unknown.items()
         if names
     ]

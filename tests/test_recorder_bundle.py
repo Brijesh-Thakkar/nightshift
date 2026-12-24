@@ -143,6 +143,19 @@ def test_what_must_not_be_in_a_bundle_is_found(
     assert reason in reasons(broken(edit, tmp_path))
 
 
+def test_the_report_has_every_name_and_repeats_no_line(tmp_path: Path) -> None:
+    def edit(found: Tables) -> None:
+        for number, row in enumerate(found.metrics[:5]):
+            row["metric"] = f"surprise_{number}"
+        for number, row in enumerate(found.metrics[5:9]):
+            row["labels"] = {"route": f"chaos {number}"}
+
+    problems = broken(edit, tmp_path)
+    names = ", ".join(f"surprise_{number}" for number in range(5))
+    assert (Reason.UNKNOWN_NAME, f"metric: {names}") in problems
+    assert len(problems) == len(set(problems))
+
+
 @pytest.mark.parametrize("name", ["label.json", "labels", "inc_0001.json"])
 def test_a_label_inside_a_bundle_is_found(name: str, tmp_path: Path) -> None:
     folder = write_bundle(tmp_path, alert(), SPAN, tables())
