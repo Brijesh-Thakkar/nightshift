@@ -7,7 +7,7 @@ from shop_database import create_shop_database
 from shop_testing import ServiceClient, ShopTest
 
 from nightshift_shop.services.catalog import CatalogSettings, create_app
-from stage import OLD_COPIES, OLD_PRODUCTS
+from stage import OLD_PRODUCTS
 
 SEARCHES = ("bananas", "premium rice puffs", "classic face wash", "personal care")
 
@@ -31,7 +31,7 @@ def test_customers_never_find_an_old_product(
 
     before = answers()
     FakeRedis(server=shop.redis_server).flushall()  # Or the cache would answer.
-    few = OLD_PRODUCTS.replace(f"1, {OLD_COPIES}", "1, 3")
+    few = OLD_PRODUCTS.format(copies=3)
     with psycopg.connect(postgres.url(SUPERUSER, "shop_with_history")) as connection:
         assert connection.execute(few).rowcount == 6000
         # The search column is about as large as that of a real product.

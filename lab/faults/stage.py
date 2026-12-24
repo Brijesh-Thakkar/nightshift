@@ -72,18 +72,20 @@ EXPIRE = (
     "for i, key in ipairs(redis.call('KEYS', 'catalog:*')) do"
     " redis.call('EXPIRE', key, 1 + i % ARGV[1]) end"
 )
-OLD_COPIES = 1500  # Three million old products.
+# Three million old products. Half of them if every search will need the database later:
+# with more, it would be too busy to fill the cache again after the fix.
+OLD_COPIES, FEWER_COPIES = 1500, 750
 # Their names are numbers, so that no search finds them: the shop can't show their IDs.
 # Without the index, Postgres still has to look at each one.
-OLD_PRODUCTS = f"""
+OLD_PRODUCTS = """
 INSERT INTO catalog.products
   (product_id, name, category, description, price_minor, currency)
 SELECT 'Z' || lpad(copy::text, 4, '0') || substr(product_id, 2),
   'item ' || copy || ' size ' || substr(product_id, 2), 'season ' || copy, '-',
   price_minor, currency
-FROM catalog.products, generate_series(1, {OLD_COPIES}) AS copy
+FROM catalog.products, generate_series(1, {copies}) AS copy
 WHERE product_id LIKE 'P%'
-"""  # noqa: S608  (constant text)
+"""
 END_OLD = """
 SELECT pg_terminate_backend(pid) FROM pg_stat_activity
 WHERE usename LIKE 'shop\\_%' AND usename <> 'shop_monitor'
@@ -217,7 +219,9 @@ class Stage:
         if plan.old_products:
             # Building the index at the end is much faster than adding each product.
             self.psql(f"DROP INDEX catalog.{SEARCH_INDEX}")
-            self.psql(OLD_PRODUCTS)
+            fewer = Need.HIDDEN_BY_CACHE in plan.needs
+            copies = FEWER_COPIES if fewer else OLD_COPIES
+            self.psql(OLD_PRODUCTS.format(copies=copies))
             self.psql(INDEX)
         if Need.HIDDEN_BY_CACHE in plan.needs:
             self.set_directly(ComponentId.CATALOG, {"SHOP_CACHE_TTL_S": "43200"})
