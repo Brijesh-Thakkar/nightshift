@@ -27,14 +27,18 @@ def database(postgres: LocalPostgres) -> str:
     return name
 
 
-@pytest.fixture
-def api_settings(postgres: LocalPostgres, database: str) -> Settings:
+def api_settings_for(postgres: LocalPostgres, database: str) -> Settings:
     url = postgres.url("nightshift_api", database)
     return Settings(
         environment=Environment.TEST,
         database_url=SecretStr(url),
         edge_hmac_key=SecretStr("ab" * 32),
     )
+
+
+@pytest.fixture
+def api_settings(postgres: LocalPostgres, database: str) -> Settings:
+    return api_settings_for(postgres, database)
 
 
 @pytest.fixture
