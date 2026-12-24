@@ -70,7 +70,7 @@ def create_app(
     )
     app.state.database = Database(settings.database_url)
     app.state.git_commit = settings.git_commit
-    app.state.edge_key = settings.edge_keys()[0]
+    app.state.settings = settings
     app.state.task_queue = task_queue or cloud_tasks(settings)
     app.state.cleaning = Cleaning()
     app.state.tracer = make_tracer(SERVICE)

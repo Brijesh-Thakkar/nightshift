@@ -363,11 +363,12 @@ export interface components {
         readonly IncidentId: string;
         /**
          * Incidents
-         * @description `live` is false while new runs can't be started. Recorded runs still play.
+         * @description Show `notice` before a visitor starts a run.
          */
         readonly Incidents: {
-            /** Live */
-            readonly live: boolean;
+            readonly live: components["schemas"]["Live"];
+            /** Notice */
+            readonly notice: string | null;
             /** Incidents */
             readonly incidents: readonly components["schemas"]["Incident"][];
         };
@@ -383,6 +384,12 @@ export interface components {
             /** High */
             readonly high: number;
         };
+        /**
+         * Live
+         * @description Whether a run can be started now. If not, the recorded runs still play.
+         * @enum {string}
+         */
+        readonly Live: "open" | "used_up" | "off";
         /** ModelCalled */
         readonly ModelCalled: {
             /**

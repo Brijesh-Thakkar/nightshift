@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import psycopg
 import pytest
-from api_runs import FakeQueue, codes, start, wish
+from api_runs import FakeQueue, codes, read, start, wish
 from hypothesis import HealthCheck, given
 from hypothesis import settings as hypothesis_settings
 from hypothesis import strategies as st
@@ -26,6 +26,7 @@ from nightshift_api.visitors import normal_address, visitor_hashes
 from nightshift_runs.limits import (
     DAILY_BUDGET_NANO,
     RUN_COST_NANO,
+    RUN_REQUESTS,
     RUNS_PER_DAY,
     RUNS_PER_VISITOR_HOUR,
 )
@@ -114,6 +115,60 @@ def test_midnight_gives_no_new_runs(api_settings: Settings, owner: Owner) -> Non
     # Move everything to yesterday: the salt, and so the visitor's hash.
     owner.execute("UPDATE visitor_salts SET day = day - 1")
     assert codes(start(app, wish())) == ["already_running"]
+
+
+def with_requests(settings: Settings, limit: int) -> Settings:
+    return settings.model_copy(update={"llm_requests_per_day": limit})
+
+
+def test_many_visitors_at_once_and_the_free_requests(
+    api_settings: Settings, owner: Owner
+) -> None:
+    settings = with_requests(api_settings, 3 * RUN_REQUESTS + RUN_REQUESTS - 1)
+    found = crowd(settings, [wish(f"198.51.100.{n}") for n in range(24)])
+    assert found == {"started": 3, "daily_limit": 21}
+    [answer] = read(create_app(settings, FakeQueue()), "/api/v1/incidents")
+    assert answer.json()["live"] == "used_up"
+
+
+def add_requests(owner: Owner, run_id: str, count: int, at: str) -> None:
+    owner.execute(
+        "INSERT INTO llm_requests (run_id, at, input_tokens) "
+        "SELECT %s, CAST(%s AS timestamptz), 1 FROM generate_series(1, %s)",
+        (run_id, at, count),
+    )
+
+
+def test_unused_requests_come_back_and_used_ones_do_not(
+    api_settings: Settings, owner: Owner
+) -> None:
+    app = create_app(with_requests(api_settings, RUN_REQUESTS + 5), FakeQueue())
+    run_id = start(app, wish("198.51.100.1"))[0].json()["id"]
+    assert codes(start(app, wish("198.51.100.2"))) == ["daily_limit"]
+    add_requests(owner, run_id, 5, "now")
+    finish_all(owner, 0)
+    assert codes(start(app, wish("198.51.100.3"))) == ["started"]
+    finish_all(owner, 0)
+    add_requests(owner, run_id, 1, "now")
+    assert codes(start(app, wish("198.51.100.4"))) == ["daily_limit"]
+
+
+def test_the_requests_of_a_day_end_at_midnight_in_california(
+    api_settings: Settings, owner: Owner
+) -> None:
+    app = create_app(with_requests(api_settings, RUN_REQUESTS), FakeQueue())
+    run_id = start(app, wish("198.51.100.1"))[0].json()["id"]
+    finish_all(owner, 0)
+    [(midnight,)] = owner.execute(
+        "SELECT date_trunc('day', now(), 'America/Los_Angeles')"
+    ).fetchall()
+    assert isinstance(midnight, datetime.datetime)
+    before = midnight - datetime.timedelta(seconds=1)
+    add_requests(owner, run_id, 9, before.isoformat())
+    assert codes(start(app, wish("198.51.100.2"))) == ["started"]
+    finish_all(owner, 0)
+    add_requests(owner, run_id, 1, midnight.isoformat())
+    assert codes(start(app, wish("198.51.100.3"))) == ["daily_limit"]
 
 
 def test_no_address_is_saved(api_settings: Settings, owner: Owner) -> None:
@@ -210,7 +265,7 @@ def test_any_order_of_starts_ends_and_waits(
                 if kind == "start":
                     async with api.work() as connection:
                         body = StartRun.model_validate(wish(f"198.51.100.{value}"))
-                        found = await run_store.start(connection, body, b"k" * 32)
+                        found = await run_store.start(connection, body, b"k" * 32, 450)
                     refusal = expected(runs, value)
                     if refusal is None:
                         assert isinstance(found, Started)

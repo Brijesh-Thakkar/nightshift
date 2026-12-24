@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from nightshift_api.views import (
     Answer,
     Incident,
+    Live,
     Result,
     Run,
     RunEvents,
@@ -31,6 +32,7 @@ from nightshift_runs.limits import (
     ACTIVE_RUNS_PER_VISITOR,
     DAILY_BUDGET_NANO,
     RUN_COST_NANO,
+    RUN_REQUESTS,
     RUNS_PER_DAY,
     RUNS_PER_VISITOR_HOUR,
 )
@@ -38,6 +40,8 @@ from nightshift_runs.states import Reason, RunState
 
 # Any number, but the same for every start.
 START_LOCK = 0x6E73_7274
+# Google counts requests from midnight there.
+PROVIDER_ZONE = "America/Los_Angeles"
 # All 15 runs of a day, one after the other, take less than this.
 LONGEST_QUEUE = datetime.timedelta(minutes=90)
 # The queue has given up long before.
@@ -68,7 +72,10 @@ class DamagedRow(Exception):
 
 
 async def start(
-    connection: AsyncConnection, request: StartRun, edge_key: bytes
+    connection: AsyncConnection,
+    request: StartRun,
+    edge_key: bytes,
+    requests_per_day: int,
 ) -> Started | Refusal:
     await connection.execute(
         text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": START_LOCK}
@@ -108,7 +115,9 @@ async def start(
         return Refusal.TOKEN_USED
 
     today, hashes = await _hashes(connection, request.visitor_address, edge_key)
-    refusal = await _over_a_limit(connection, today, list(hashes.values()))
+    refusal = await _over_a_limit(
+        connection, today, list(hashes.values()), requests_per_day
+    )
     if refusal is not None:
         return refusal
 
@@ -116,8 +125,8 @@ async def start(
     for statement in (
         "INSERT INTO runs (id, incident_id) VALUES (:run, :incident)",
         "INSERT INTO rate_limits (run_id, visitor_hash) VALUES (:run, :visitor)",
-        "INSERT INTO budget_ledger (run_id, day, reserved_nano) "
-        "VALUES (:run, :day, :cost)",
+        "INSERT INTO budget_ledger (run_id, day, reserved_nano, reserved_requests) "
+        "VALUES (:run, :day, :cost, :requests)",
         "INSERT INTO idempotency_keys (key, run_id) VALUES (CAST(:key AS uuid), :run)",
         "INSERT INTO turnstile_tokens (sha256) VALUES (:token)",
     ):
@@ -129,6 +138,7 @@ async def start(
                 "visitor": hashes[today],
                 "day": today,
                 "cost": RUN_COST_NANO,
+                "requests": RUN_REQUESTS,
                 "key": request.idempotency_key,
                 "token": request.challenge_sha256,
             },
@@ -143,9 +153,7 @@ async def _exists(connection: AsyncConnection, query: str, value: str) -> bool:
 async def _hashes(
     connection: AsyncConnection, address: str, edge_key: bytes
 ) -> tuple[datetime.date, dict[datetime.date, str]]:
-    today: datetime.date = (
-        await connection.execute(text("SELECT (now() AT TIME ZONE 'UTC')::date"))
-    ).scalar_one()
+    today = await utc_day(connection)
     await connection.execute(
         text("INSERT INTO visitor_salts VALUES (:day, :salt) ON CONFLICT DO NOTHING"),
         {"day": today, "salt": secrets.token_bytes(SALT_BYTES)},
@@ -160,7 +168,10 @@ async def _hashes(
 
 
 async def _over_a_limit(
-    connection: AsyncConnection, today: datetime.date, visitor: list[str]
+    connection: AsyncConnection,
+    today: datetime.date,
+    visitor: list[str],
+    requests_per_day: int,
 ) -> Refusal | None:
     """A run that never got into the queue doesn't count."""
     own = (
@@ -179,6 +190,19 @@ async def _over_a_limit(
         return Refusal.ALREADY_RUNNING
     if own.recent >= RUNS_PER_VISITOR_HOUR:
         return Refusal.VISITOR_LIMIT
+    if not await room_today(connection, today, requests_per_day):
+        return Refusal.DAILY_LIMIT
+    return None
+
+
+async def room_today(
+    connection: AsyncConnection, today: datetime.date, requests_per_day: int
+) -> bool:
+    """Whether the worst case of one more run fits into every limit of the day.
+
+    Runs and money count for a UTC day. Requests count for the provider's day. A run
+    that hasn't ended holds all of its requests, and then only those that it made.
+    """
     day = (
         await connection.execute(
             text(
@@ -190,9 +214,44 @@ async def _over_a_limit(
             {"day": today, "not_started": Reason.NOT_STARTED.value},
         )
     ).one()
-    if day.runs >= RUNS_PER_DAY or day.spent + RUN_COST_NANO > DAILY_BUDGET_NANO:
-        return Refusal.DAILY_LIMIT
-    return None
+    requests: int = (
+        await connection.execute(
+            text(
+                """
+                SELECT (SELECT coalesce(sum(reserved_requests), 0)
+                        FROM budget_ledger JOIN runs ON runs.id = run_id
+                        WHERE finished_at IS NULL)
+                     + (SELECT count(*)
+                        FROM llm_requests JOIN runs ON runs.id = run_id
+                        WHERE finished_at IS NOT NULL
+                          AND at >= date_trunc('day', now(), :zone))
+                """
+            ),
+            {"zone": PROVIDER_ZONE},
+        )
+    ).scalar_one()
+    return (
+        day.runs < RUNS_PER_DAY
+        and day.spent + RUN_COST_NANO <= DAILY_BUDGET_NANO
+        and requests + RUN_REQUESTS <= requests_per_day
+    )
+
+
+async def utc_day(connection: AsyncConnection) -> datetime.date:
+    today: datetime.date = (
+        await connection.execute(text("SELECT (now() AT TIME ZONE 'UTC')::date"))
+    ).scalar_one()
+    return today
+
+
+async def live_state(connection: AsyncConnection, requests_per_day: int) -> Live:
+    """What the page says about live runs. Only a start decides."""
+    if not await switched_on(connection):
+        return Live.OFF
+    today = await utc_day(connection)
+    if not await room_today(connection, today, requests_per_day):
+        return Live.USED_UP
+    return Live.OPEN
 
 
 async def not_started(connection: AsyncConnection, run_id: str) -> None:

@@ -53,7 +53,8 @@ def add_incident(
     with connect(postgres, "migrator", database) as connection:
         connection.execute(
             "INSERT INTO incidents VALUES (%s, %s, 'easy', %s, %s) "
-            "ON CONFLICT (id) DO UPDATE SET manifest_sha256 = excluded.manifest_sha256",
+            "ON CONFLICT (id) DO UPDATE SET alert = excluded.alert, "
+            "manifest_sha256 = excluded.manifest_sha256",
             (
                 incident_id,
                 position,

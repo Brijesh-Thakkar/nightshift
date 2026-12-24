@@ -16,10 +16,12 @@ from nightshift_api.errors import ApiError, ErrorCode, ErrorResponse
 from nightshift_api.policy import Policy, access
 from nightshift_api.routes import DatabaseDependency, no_query_parameters
 from nightshift_api.run_store import DamagedRow, Refusal
+from nightshift_api.settings import Settings
 from nightshift_api.task_queue import QueueUnavailable, TaskQueue
 from nightshift_api.views import (
     Benchmarks,
     Incidents,
+    Live,
     Run,
     RunEvents,
     StartedRun,
@@ -32,6 +34,12 @@ logger = logging.getLogger("nightshift_api")
 
 # A path needs the pattern as a string, and FastAPI can't read it from the alias.
 RunIdPath = Annotated[str, Path(pattern=r"^run_[0-9a-f]{32}$")]
+
+FREE_TIER_NOTICE = (
+    "A live run uses Google's free Gemini API. Google may use the text it gets to "
+    "improve its products, and people may read it. All of it is synthetic: it comes "
+    "from a made-up shop and holds nothing about you."
+)
 
 ERRORS: Final[dict[Refusal, tuple[int, ErrorCode, str]]] = {
     Refusal.SWITCHED_OFF: (503, ErrorCode.RUNS_OFF, "Live runs are off."),
@@ -63,7 +71,7 @@ ERRORS: Final[dict[Refusal, tuple[int, ErrorCode, str]]] = {
     Refusal.DAILY_LIMIT: (
         429,
         ErrorCode.DAILY_LIMIT,
-        "All live runs of today are used up.",
+        "Today's live runs are used up. Watch a recorded one.",
     ),
 }
 
@@ -90,13 +98,17 @@ run_router = APIRouter(prefix="/api/v1")
 )
 async def list_incidents(request: Request, database: DatabaseDependency) -> Incidents:
     """List the incidents that can be investigated, without their answers."""
+    settings: Settings = request.app.state.settings
+    limit = settings.llm_requests_per_day
     try:
         async with database.work() as connection:
             if request.app.state.cleaning.is_due():
                 await run_store.delete_expired(connection)
             return Incidents(
-                live=request.app.state.task_queue is not None
-                and await run_store.switched_on(connection),
+                live=Live.OFF
+                if request.app.state.task_queue is None
+                else await run_store.live_state(connection, limit),
+                notice=FREE_TIER_NOTICE if settings.llm_free_tier else None,
                 incidents=await run_store.read_incidents(connection),
             )
     except (DatabaseUnavailableError, DamagedRow) as error:
@@ -114,12 +126,16 @@ async def start_run(
 ) -> StartedRun:
     """Start an investigation. The same key again gives the same run."""
     queue: TaskQueue | None = request.app.state.task_queue
+    settings: Settings = request.app.state.settings
     if queue is None:
         raise refused(Refusal.SWITCHED_OFF)
     try:
         async with database.work() as connection:
             started = await run_store.start(
-                connection, body, request.app.state.edge_key
+                connection,
+                body,
+                settings.edge_keys()[0],
+                settings.llm_requests_per_day,
             )
         if isinstance(started, Refusal):
             logger.info("run refused", extra={"reason": started.value})

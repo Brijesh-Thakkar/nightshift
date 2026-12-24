@@ -85,7 +85,8 @@ def test_incidents_have_no_label(app: FastAPI) -> None:
     [answer] = read(app, "/api/v1/incidents")
     assert answer.status_code == 200
     body = answer.json()
-    assert body["live"] is True
+    assert body["live"] == "open"
+    assert "synthetic" in body["notice"]
     [incident] = [item for item in body["incidents"] if item["id"] == INCIDENT]
     assert set(incident) == {"id", "difficulty", "alert"}
     assert MARKER not in answer.text
@@ -97,11 +98,11 @@ def test_incidents_say_when_nothing_can_start(
     postgres: LocalPostgres,
     database: str,
 ) -> None:
-    assert read(create_app(api_settings), "/api/v1/incidents")[0].json()["live"] is (
-        False
+    assert (
+        read(create_app(api_settings), "/api/v1/incidents")[0].json()["live"] == "off"
     )
     set_switch(postgres, database, on=False)
-    assert read(app, "/api/v1/incidents")[0].json()["live"] is False
+    assert read(app, "/api/v1/incidents")[0].json()["live"] == "off"
     assert codes(start(app, wish())) == ["runs_off"]
     assert codes(start(create_app(api_settings), wish())) == ["runs_off"]
 
@@ -297,18 +298,21 @@ def test_runs_that_nobody_works_on_are_closed(
 
 
 @pytest.mark.parametrize(
-    ("table", "column", "path"),
+    ("table", "column", "key", "path"),
     [
-        ("incidents", "alert", "/api/v1/incidents"),
-        ("diagnoses", "result", "/api/v1/runs/{}"),
-        ("run_events", "event", "/api/v1/runs/{}/events"),
+        ("incidents", "alert", "id", "/api/v1/incidents"),
+        ("diagnoses", "result", "run_id", "/api/v1/runs/{}"),
+        ("run_events", "event", "run_id", "/api/v1/runs/{}/events"),
     ],
 )
 def test_a_damaged_row_is_never_shown(
     app: FastAPI,
+    postgres: LocalPostgres,
+    database: str,
     owner: psycopg.Connection[tuple[object, ...]],
     table: str,
     column: str,
+    key: str,
     path: str,
 ) -> None:
     run_id = start(app, wish())[0].json()["id"]
@@ -317,10 +321,11 @@ def test_a_damaged_row_is_never_shown(
         "INSERT INTO run_events (run_id, number, event) VALUES (%s, 1, '{}')", (run_id,)
     )
     owner.execute(
-        f"UPDATE {table} SET {column} = %s".encode(),  # noqa: S608  (fixed names)
-        (json.dumps({"extra": MARKER}),),
+        f"UPDATE {table} SET {column} = %s WHERE {key} = %s".encode(),  # noqa: S608  (fixed names)
+        (json.dumps({"extra": MARKER}), run_id if key == "run_id" else INCIDENT),
     )
     [answer] = read(app, path.format(run_id))
+    add_incident(postgres, database)  # Repairs it for the other tests.
     assert (answer.status_code, answer.json()["code"]) == (500, "internal_error")
     assert MARKER not in answer.text
 

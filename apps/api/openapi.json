@@ -1063,8 +1063,19 @@
       "Incidents": {
         "properties": {
           "live": {
-            "type": "boolean",
-            "title": "Live"
+            "$ref": "#/components/schemas/Live"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
           },
           "incidents": {
             "items": {
@@ -1079,10 +1090,11 @@
         "type": "object",
         "required": [
           "live",
+          "notice",
           "incidents"
         ],
         "title": "Incidents",
-        "description": "`live` is false while new runs can't be started. Recorded runs still play."
+        "description": "Show `notice` before a visitor starts a run."
       },
       "Interval": {
         "properties": {
@@ -1114,6 +1126,16 @@
         ],
         "title": "Interval",
         "description": "A rate with its 95% interval. Null if no run counts for it."
+      },
+      "Live": {
+        "type": "string",
+        "enum": [
+          "open",
+          "used_up",
+          "off"
+        ],
+        "title": "Live",
+        "description": "Whether a run can be started now. If not, the recorded runs still play."
       },
       "ModelCalled": {
         "properties": {

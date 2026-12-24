@@ -51,10 +51,19 @@ class Incident(StrictModel):
     alert: Alert
 
 
-class Incidents(StrictModel):
-    """`live` is false while new runs can't be started. Recorded runs still play."""
+class Live(StrEnum):
+    """Whether a run can be started now. If not, the recorded runs still play."""
 
-    live: bool
+    OPEN = "open"
+    USED_UP = "used_up"  # Today's live runs are used up.
+    OFF = "off"
+
+
+class Incidents(StrictModel):
+    """Show `notice` before a visitor starts a run."""
+
+    live: Live
+    notice: Annotated[str, Field(max_length=400)] | None
     incidents: Annotated[tuple[Incident, ...], Field(max_length=50)]
 
 

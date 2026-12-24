@@ -54,6 +54,13 @@ class Settings(ServiceSettings):
             raise ValueError("must be 32 bytes, written as 64 hex characters")
         return value
 
+    # What the LLM provider allows the whole project in a day, which begins at midnight
+    # in California. Google shows the real number only in AI Studio, so this stays below
+    # what is reported. A paid model can have a higher one.
+    llm_requests_per_day: Annotated[int, Field(ge=0, le=1_000_000)] = 450
+    # On a free tier, Google may use what it gets. Visitors have to be told.
+    llm_free_tier: bool = True
+
     @model_validator(mode="after")
     def know_the_whole_queue(self) -> Self:
         parts = (self.task_queue, self.worker_url, self.task_account)
