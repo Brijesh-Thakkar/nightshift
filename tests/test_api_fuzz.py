@@ -110,7 +110,7 @@ schema = schemathesis.pytest.from_fixture("web_schema")
 @hypothesis_settings(
     max_examples=60, deadline=None, suppress_health_check=list(HealthCheck)
 )
-def test_every_answer_fits_the_schema_and_leaks_nothing(case: Case) -> None:
+def test_every_answer_fits_the_schema_and_leaks_nothing(case: Case[object]) -> None:
     answer = case.call()
     assert answer.status_code < 500 or answer.status_code == 503, answer.text
     text = answer.text + json.dumps(dict(answer.headers), default=str)

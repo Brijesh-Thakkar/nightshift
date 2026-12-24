@@ -900,6 +900,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["StartedRun"];
                 };
             };
+            /** @description Bad Request */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Forbidden */
             readonly 403: {
                 headers: {

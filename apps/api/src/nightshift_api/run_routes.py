@@ -107,7 +107,7 @@ async def list_incidents(request: Request, database: DatabaseDependency) -> Inci
     "/runs",
     status_code=202,
     dependencies=[access(Policy.PUBLIC), Depends(no_query_parameters)],
-    responses=failures(403, 404, 409, 429, 503),
+    responses=failures(400, 403, 404, 409, 429, 503),
 )
 async def start_run(
     request: Request, database: DatabaseDependency, body: StartRun
