@@ -17,6 +17,7 @@ from nightshift_recorder.metrics import STEP_S
 
 HOLD_S = 60
 MIN_DROP_POINTS = 2.0
+FINE_P95_MS = 250
 MIN_P95_RATIO = 2.0
 CURRENT = "objective:current:rate1m"
 FIRING = 'ALERTS{alertstate="firing"}'
@@ -150,7 +151,9 @@ def is_well(prometheus: Source, start: float, onset: float, now: float) -> bool:
             case Objective.ORDER_NOTIFICATION:
                 good = level - middle < MIN_DROP_POINTS
             case Objective.GATEWAY_P95_LATENCY:
-                good = middle < MIN_P95_RATIO * max(1.0, level)
+                # Rare searches are slow for a while after an empty cache. Below half of
+                # the objective nobody would call that a problem.
+                good = middle < max(MIN_P95_RATIO * level, FINE_P95_MS)
         if not good:
             return False
     return True

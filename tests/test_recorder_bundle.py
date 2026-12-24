@@ -225,7 +225,8 @@ GOOD = {"checkout": [100.0] * 7, "order": [100.0] * 7, "gateway": [80.0] * 7}
         ({"order": [100.0, 96.0, 100.0, 100.0, 91.0, 100.0, 97.5]}, True),
         ({"order": [100.0, 96.0, 97.0, 100.0, 91.0, 100.0, 97.5]}, False),
         ({"gateway": [80.0, 170.0, 90.0, 85.0, 200.0, 90.0, 80.0]}, True),
-        ({"gateway": [170.0] * 7}, False),
+        ({"gateway": [240.0] * 7}, True),
+        ({"gateway": [260.0] * 7}, False),
     ],
 )
 def test_the_shop_is_well_after_a_whole_good_minute(
