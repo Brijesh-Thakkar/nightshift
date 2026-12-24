@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import dev
+import export_run
 import pytest
 from deploy import newest_migration
 from local_postgres import (
@@ -275,6 +276,17 @@ def test_a_visitor_runs_an_investigation(tmp_path: Path) -> None:
         assert run["answer"]["faults"][0]["component_id"] == "inventory"
         assert kinds[0] == "run_started"
         assert kinds.count("answer_checked") == 2
+
+        # The finished run can be saved, exactly as a visitor saw it.
+        site = f"http://127.0.0.1:{SITE_PORT}"
+        with pytest.raises(export_run.ExportError, match="real site"):
+            export_run.main([site, started["id"]])
+        saved = tmp_path / "recorded"
+        export_run.main([site, started["id"], "--folder", str(saved)])
+        recorded = json.loads((saved / f"{started['id']}.json").read_text())
+        assert recorded["mode"] == "recorded"
+        assert recorded["run"] == run
+        assert [event["event"]["kind"] for event in recorded["events"]] == kinds
         stop_and_check(command, marker, before, signal.SIGINT, log)
     # Both services wrote to one trace, and nobody wrote down any content.
     text = log.read_text()

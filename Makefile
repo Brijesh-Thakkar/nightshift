@@ -150,10 +150,14 @@ SPLIT ?= dev
 eval-baselines: require-uv
 	$(RUN) python -m nightshift_evals run --split $(SPLIT)
 
-# This costs real money. It refuses to start if the runs could cost more than MAX_USD.
+# This calls a real model. On Gemini's free tier it costs nothing, but it uses the same
+# requests of the day as the public demo. MAX_USD counts list prices, and it refuses to
+# start if the runs could cost more. RPM and TPM are the provider's limits per minute.
 SEEDS ?= 1
 MAX_USD ?= 1
-EVAL_OPTIONS = $(if $(SYSTEM),--system $(SYSTEM)) $(if $(SESSION),--session $(SESSION))
+RPM ?= 10
+TPM ?= 200000
+EVAL_OPTIONS = --requests-per-minute $(RPM) --tokens-per-minute $(TPM) $(if $(SYSTEM),--system $(SYSTEM)) $(if $(SESSION),--session $(SESSION))
 .PHONY: eval-agent
 eval-agent: require-uv
 	@$(RUN) python -m nightshift_evals run-agent --split $(SPLIT) --seeds $(SEEDS) --max-usd $(MAX_USD) $(EVAL_OPTIONS)
@@ -265,3 +269,12 @@ prod-llm-on: require-uv
 .PHONY: release-files
 release-files: require-uv
 	@$(RUN) python scripts/showcase.py "$(RELEASE)"
+
+.PHONY: benchmarks
+benchmarks: require-uv
+	@$(RUN) python scripts/benchmarks.py
+
+# It reads the public site, as any visitor could.
+.PHONY: export-run
+export-run: require-uv
+	@$(RUN) python scripts/export_run.py "$(SITE)" "$(RUN_ID)"
