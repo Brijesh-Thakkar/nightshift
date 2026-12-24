@@ -17,7 +17,10 @@
   // The production API. Google makes this address from the service's name, the project
   // number and the region. With a missing or malformed address, every API call fails
   // with "bad_settings" in the log. `make dev` and the tests replace it.
-  "vars": { "API_ORIGIN": "https://api-773033528822.us-east1.run.app" },
+  "vars": {
+    "API_ORIGIN": "https://api-773033528822.us-east1.run.app",
+    "TURNSTILE_ORIGIN": "https://challenges.cloudflare.com",
+  },
   // Never write the value here. Local values go in .dev.vars, which git ignores.
-  "secrets": { "required": ["EDGE_HMAC_KEY"] },
+  "secrets": { "required": ["EDGE_HMAC_KEY", "TURNSTILE_SECRET_KEY"] },
 }

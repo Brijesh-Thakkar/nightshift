@@ -12,6 +12,12 @@ const SECURITY_HEADERS = {
 
 const ERRORS = {
   not_found: { status: 404, message: "Not found." },
+  invalid_request: { status: 422, message: "Invalid request." },
+  forbidden: { status: 403, message: "Access denied." },
+  challenge_failed: {
+    status: 403,
+    message: "The visitor check failed. Try again.",
+  },
   bad_gateway: { status: 502, message: "The API is unavailable." },
 };
 

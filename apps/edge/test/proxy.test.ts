@@ -105,6 +105,18 @@ test("forwards the status request and signs it", async () => {
   );
 });
 
+test.each([
+  "/api/v1/incidents",
+  "/api/v1/benchmarks",
+  `/api/v1/runs/run_${"0".repeat(32)}`,
+  `/api/v1/runs/run_${"0".repeat(32)}/events`,
+  `/api/v1/runs/run_${"0".repeat(32)}/events?after=12`,
+])("forwards %s", async (target) => {
+  const response = await handleApi(new Request(SITE + target), env);
+  expect(response.status).toBe(200);
+  expect(sent().url).toBe(`https://api.example.test${target}`);
+});
+
 test("sends no header that came from the client", async () => {
   await exports.default.fetch(STATUS, {
     headers: {
@@ -141,6 +153,17 @@ test.each([
   ["HEAD", "/api/v1/status"],
   ["OPTIONS", "/api/v1/status"],
   ["POST", "/api/v1/status"],
+  ["GET", "/api/v1/incidents?x=1"],
+  ["GET", "/api/v1/runs/run_1"],
+  ["GET", `/api/v1/runs/run_${"0".repeat(32)}?x=1`],
+  ["GET", `/api/v1/runs/run_${"0".repeat(32)}/events?after=x`],
+  ["GET", `/api/v1/runs/run_${"0".repeat(32)}/events?after=1&after=2`],
+  ["GET", `/api/v1/runs/run_${"0".repeat(32)}/other`],
+  ["POST", `/api/v1/runs/run_${"0".repeat(32)}`],
+  ["POST", "/api/v1/runs/"],
+  ["POST", "/api/v1/runs?x=1"],
+  ["PUT", "/api/v1/runs"],
+  ["POST", "/internal/tasks/run"],
   ["DELETE", "/api/v1/status"],
 ])("answers %s %s with 404 and never calls the API", async (method, target) => {
   const response = await handleApi(

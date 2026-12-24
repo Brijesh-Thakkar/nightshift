@@ -10,6 +10,8 @@ export default defineConfig({
         bindings: {
           API_ORIGIN: "https://api.example.test",
           EDGE_HMAC_KEY: "ab".repeat(32),
+          TURNSTILE_ORIGIN: "https://challenge.example.test",
+          TURNSTILE_SECRET_KEY: "test-turnstile-secret",
         },
       },
     }),
