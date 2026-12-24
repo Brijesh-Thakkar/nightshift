@@ -126,10 +126,10 @@ def test_the_budget_is_a_real_amount(
 def test_no_key(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for name in ("ANTHROPIC_API_KEY", "NIGHTSHIFT_LLM_MODEL"):
+    for name in ("GEMINI_API_KEY", "NIGHTSHIFT_LLM_MODEL"):
         monkeypatch.delenv(name, raising=False)
     assert run_agent(repo) == 1
-    assert "ANTHROPIC_API_KEY isn't set" in capsys.readouterr().err
+    assert "GEMINI_API_KEY isn't set" in capsys.readouterr().err
 
 
 def test_no_incident(

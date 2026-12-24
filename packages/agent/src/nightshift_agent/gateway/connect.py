@@ -17,7 +17,7 @@ from nightshift_agent.gateway.messages import Effort
 from nightshift_agent.gateway.prices import Provider, UnknownModel, price_of
 from nightshift_agent.gateway.wire import Recorder, Replayer
 
-DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"  # Free on Google's free tier.
 MODEL = "NIGHTSHIFT_LLM_MODEL"
 EFFORT = "NIGHTSHIFT_LLM_EFFORT"
 KEYS = {Provider.ANTHROPIC: "ANTHROPIC_API_KEY", Provider.GOOGLE: "GEMINI_API_KEY"}
