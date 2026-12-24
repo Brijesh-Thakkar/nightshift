@@ -2,7 +2,7 @@
 
 NightShift is planned as an on-call AI engineer that investigates outages in a microservices app, finds the root cause and shows the evidence. It will propose a fix from a fixed list, and a human must approve before anything runs.
 
-**Status:** Phase 1 has started. One page with live status runs locally, behind an edge Worker that signs each request to a small API. The code to deploy it is ready, but nothing is online yet. The small shop that the agent will investigate runs locally. A temporary Kubernetes lab for it is built, and GitHub Actions has yet to run it. The agent doesn't exist yet.
+**Status:** Phase 1 has started. One page with live status runs locally, behind an edge Worker that signs each request to a small API. Its backend can run an investigation from end to end with a made-up incident and a script in place of a model. The code to deploy it is ready, but this part isn't online yet. The small shop that the agent will investigate runs locally. A temporary Kubernetes lab for it is built, and GitHub Actions has yet to run it. The agent exists, but no real model has ever been called and there is no result.
 
 The full plan is in [docs/PRD.md](docs/PRD.md).
 
@@ -26,7 +26,7 @@ make scan    # secrets, workflows and known vulnerabilities
 To run the whole site on your machine:
 
 ```sh
-make dev   # Postgres, the API and the Worker together
+make dev   # Postgres, the API, the edge and the agent worker together
 ```
 
 Open <http://127.0.0.1:8787>. Ctrl+C stops everything and deletes the database.
@@ -48,6 +48,7 @@ Open <http://127.0.0.1:8100/api/products?q=rice>. Ctrl+C stops it. [lab/services
 The API runs on Google Cloud Run, the database on Neon, and the page on Cloudflare. A deploy needs an approval and uses no stored cloud key.
 
 - [Go live for the first time](docs/runbooks/go-live.md)
+- [Run the public demo, and switch it off](docs/runbooks/public-runs.md)
 - [Rotate secrets](docs/runbooks/rotate-secrets.md)
 - [Roll back](docs/runbooks/rollback.md)
 - [Why it works this way](docs/adr/0005-deployment.md)
