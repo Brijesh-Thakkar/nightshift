@@ -110,6 +110,11 @@ change_fields:
     values: [cart, catalog, checkout, gateway, inventory, notifier, payment, payment-provider, postgres, redis, payment_fallback]
   value: {trust: trusted, shape: setting}
 
+# Which service each feature flag belongs to. The target of a flag change is the flag, so
+# this is how a change is found through its service.
+flags:
+  payment_fallback: payment
+
 # Pod names carry nothing that the service doesn't say, so none is shown.
 pod_fields:
   kind: {trust: trusted, values: [event, limit, probe, state]}

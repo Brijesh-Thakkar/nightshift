@@ -10,6 +10,7 @@ from nightshift_core.manifest import Window
 from nightshift_core.model import StrictModel
 from nightshift_telemetry.answer import Answer, Row, Status
 from nightshift_telemetry.graph import Calls, build_graph
+from nightshift_telemetry.schema import SCHEMA
 from nightshift_telemetry.tools.incident import (
     ArgumentError,
     Incident,
@@ -142,14 +143,24 @@ def list_changes(incident: Incident, arguments: ListChanges) -> Answer:
             {},
         )
     inside = [change for change in everything if start <= change.time <= end]
-    shown = [c for c in inside if arguments.service in (None, c.target)]
+    shown = [
+        change
+        for change in inside
+        if arguments.service in (None, SCHEMA.service_of(change.target))
+    ]
+    hidden = len(everything) - len(shown)
     facts = {
         "changes_in_window": len(inside),
         "changes_in_recording": len(everything),
+        "hidden_by_service": len(inside) - len(shown),
+        "hidden_by_window": len(everything) - len(inside),
     }
+    others = f" The filters hide {hidden} other change{'s' * (hidden != 1)}."
     if not shown:
         return Answer(
-            Status.NO_ANOMALY, "The change log works, but nothing matches.", facts
+            Status.NO_ANOMALY,
+            "The change log works, but nothing matches." + others * (hidden > 0),
+            facts,
         )
     fired = incident.telemetry.alert.fired_at.timestamp()
     rows: list[Row] = [
@@ -159,6 +170,7 @@ def list_changes(incident: Incident, arguments: ListChanges) -> Answer:
             "minutes_before_alert": tidy((fired - change.time) / 60),
             "kind": change.kind,
             "target": change.target,
+            "service": SCHEMA.service_of(change.target),
             "actor_role": change.actor_role,
             "settings_shown": len(change.settings),
         }
@@ -167,7 +179,7 @@ def list_changes(incident: Incident, arguments: ListChanges) -> Answer:
     return Answer(
         Status.INFO,
         "Changes in the order they happened. A change near the onset isn't"
-        " necessarily the cause.",
+        " necessarily the cause." + others * (hidden > 0),
         facts,
         rows,
     )

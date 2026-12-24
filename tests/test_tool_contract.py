@@ -117,6 +117,25 @@ def test_list_changes(toolbox: Toolbox) -> None:
     assert (shown["status"], shown["changes_in_window"]) == ("no_anomaly", 3)
 
 
+def test_a_flag_change_is_found_through_its_service(toolbox: Toolbox) -> None:
+    shown = ask(toolbox, "list_changes", window=WHOLE, service="payment")
+    rows = [(row["change_id"], row["target"], row["service"]) for row in shown["rows"]]
+    assert rows == [("chg_c3", "payment_fallback", "payment")]
+
+
+def test_list_changes_says_what_its_filters_hide(toolbox: Toolbox) -> None:
+    shown = ask(toolbox, "list_changes", window=WHOLE, service="cart")
+    assert (shown["hidden_by_service"], shown["hidden_by_window"]) == (3, 0)
+    assert "3 other changes" in shown["finding"]
+    shown = ask(toolbox, "list_changes", window=BEFORE, service="inventory")
+    hidden = shown["hidden_by_service"] + shown["hidden_by_window"]
+    assert hidden + len(shown.get("rows", [])) == shown["changes_in_recording"]
+    assert f"{hidden} other change" in shown["finding"]
+    shown = ask(toolbox, "list_changes", window=WHOLE)
+    assert (shown["hidden_by_service"], shown["hidden_by_window"]) == (0, 0)
+    assert "other change" not in shown["finding"]
+
+
 def test_get_change_diff(toolbox: Toolbox) -> None:
     shown = ask(toolbox, "get_change_diff", change_id="chg_b2")
     assert shown["rows"] == [{"setting": "pool_size", "old": "10", "new": "4"}]

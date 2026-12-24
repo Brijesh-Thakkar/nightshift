@@ -72,13 +72,17 @@ imports: require-uv
 # Every branch of the code between raw telemetry and the tools (PRD section 14).
 TELEMETRY := packages/telemetry/src/nightshift_telemetry
 SANITIZER := $(TELEMETRY)/sanitizer.py,$(TELEMETRY)/safe.py,$(TELEMETRY)/redaction.py,$(TELEMETRY)/schema.py
+AGENT := packages/agent/src/nightshift_agent
+AGENT_CHECKS := $(AGENT)/budget.py,$(AGENT)/verifier.py
 
 .PHONY: test
 test: require-uv build
 	$(RUN) coverage run -m pytest
 	$(RUN) coverage report --include='packages/core/*' --fail-under=85
 	$(RUN) coverage report --include='packages/telemetry/*' --fail-under=85
+	$(RUN) coverage report --include='packages/agent/*' --fail-under=85
 	$(RUN) coverage report --include='$(SANITIZER)' --fail-under=100
+	$(RUN) coverage report --include='$(AGENT_CHECKS)' --fail-under=100
 	$(NPM) run test --workspaces
 
 .PHONY: fmt-check
@@ -145,6 +149,14 @@ SPLIT ?= dev
 .PHONY: eval-baselines
 eval-baselines: require-uv
 	$(RUN) python -m nightshift_evals run --split $(SPLIT)
+
+# This costs real money. It refuses to start if the runs could cost more than MAX_USD.
+SEEDS ?= 1
+MAX_USD ?= 1
+EVAL_OPTIONS = $(if $(SYSTEM),--system $(SYSTEM)) $(if $(SESSION),--session $(SESSION))
+.PHONY: eval-agent
+eval-agent: require-uv
+	@$(RUN) python -m nightshift_evals run-agent --split $(SPLIT) --seeds $(SEEDS) --max-usd $(MAX_USD) $(EVAL_OPTIONS)
 
 .PHONY: eval-report
 eval-report: require-uv

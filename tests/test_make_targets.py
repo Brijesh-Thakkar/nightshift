@@ -18,6 +18,9 @@ CHECK = [
     "coverage run -m pytest",
     "coverage report --include='packages/core/*' --fail-under=85",
     "coverage report --include='packages/telemetry/*' --fail-under=85",
+    "coverage report --include='packages/agent/*' --fail-under=85",
+    "nightshift_agent/budget.py,packages/agent/src/nightshift_agent/verifier.py'"
+    " --fail-under=100",
     "nightshift_telemetry/redaction.py,packages/telemetry/src/nightshift_telemetry/"
     "schema.py' --fail-under=100",
     "scripts/npm run lint",
@@ -83,8 +86,9 @@ def test_tofu_checks_never_touch_real_state() -> None:
 
 
 def test_eval_commands_never_open_the_test_split() -> None:
-    commands = plan("eval-baselines") + plan("eval-report")
+    commands = plan("eval-baselines") + plan("eval-agent") + plan("eval-report")
     assert "nightshift_evals run --split dev" in commands
+    assert "nightshift_evals run-agent --split dev --seeds 1 --max-usd" in commands
     assert "nightshift_evals report" in commands
     assert "--allow-test-split" not in (ROOT / "Makefile").read_text(encoding="utf-8")
 
