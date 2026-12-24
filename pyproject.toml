@@ -11,6 +11,7 @@ dependencies = [
   "nightshift-executor",
   "nightshift-faults",
   "nightshift-recorder",
+  "nightshift-runs",
   "nightshift-shop",
   "nightshift-telemetry",
   "nightshift-worker",
@@ -28,6 +29,7 @@ dev = [
   "pixeltable-pgserver>=0.7.2",
   "pytest>=9.2.0",
   "ruff>=0.17.7",
+  "schemathesis>=4.0",
   "types-pyyaml>=6.0.12",
   "zizmor>=1.33.1",
   { include-group = "lab" },
@@ -46,6 +48,7 @@ members = [
   "packages/telemetry",
   "packages/agent",
   "packages/evals",
+  "packages/runs",
   "apps/api",
   "apps/worker",
   "apps/executor",
@@ -62,6 +65,7 @@ nightshift-evals = { workspace = true }
 nightshift-executor = { workspace = true }
 nightshift-faults = { workspace = true }
 nightshift-recorder = { workspace = true }
+nightshift-runs = { workspace = true }
 nightshift-shop = { workspace = true }
 nightshift-telemetry = { workspace = true }
 nightshift-worker = { workspace = true }
@@ -94,6 +98,7 @@ files = [
   "packages/telemetry/src",
   "packages/agent/src",
   "packages/evals/src",
+  "packages/runs/src",
   "apps/api/migrations",
   "apps/api/src",
   "apps/worker/src",
@@ -127,6 +132,7 @@ root_packages = [
   "nightshift_executor",
   "nightshift_faults",
   "nightshift_recorder",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
@@ -143,6 +149,7 @@ forbidden_modules = [
   "nightshift_executor",
   "nightshift_faults",
   "nightshift_recorder",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
@@ -158,6 +165,7 @@ forbidden_modules = [
   "nightshift_executor",
   "nightshift_faults",
   "nightshift_recorder",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
@@ -172,6 +180,7 @@ forbidden_modules = [
   "nightshift_executor",
   "nightshift_faults",
   "nightshift_recorder",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
@@ -192,11 +201,12 @@ forbidden_modules = [
   "nightshift_executor",
   "nightshift_faults",
   "nightshift_recorder",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
 [[tool.importlinter.contracts]]
-name = "api may import core"
+name = "api may import core and runs"
 type = "forbidden"
 source_modules = ["nightshift_api"]
 forbidden_modules = [
@@ -211,7 +221,7 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "worker may import core, telemetry and agent"
+name = "worker may import core, telemetry, agent and runs"
 type = "forbidden"
 source_modules = ["nightshift_worker"]
 forbidden_modules = [
@@ -235,6 +245,7 @@ forbidden_modules = [
   "nightshift_worker",
   "nightshift_faults",
   "nightshift_recorder",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
@@ -250,6 +261,7 @@ forbidden_modules = [
   "nightshift_worker",
   "nightshift_executor",
   "nightshift_recorder",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
@@ -264,6 +276,7 @@ forbidden_modules = [
   "nightshift_worker",
   "nightshift_executor",
   "nightshift_faults",
+  "nightshift_runs",
   "nightshift_shop",
 ]
 
@@ -281,4 +294,21 @@ forbidden_modules = [
   "nightshift_executor",
   "nightshift_faults",
   "nightshift_recorder",
+  "nightshift_runs",
+]
+
+[[tool.importlinter.contracts]]
+name = "runs may import core"
+type = "forbidden"
+source_modules = ["nightshift_runs"]
+forbidden_modules = [
+  "nightshift_telemetry",
+  "nightshift_agent",
+  "nightshift_evals",
+  "nightshift_api",
+  "nightshift_worker",
+  "nightshift_executor",
+  "nightshift_faults",
+  "nightshift_recorder",
+  "nightshift_shop",
 ]
