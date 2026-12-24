@@ -20,6 +20,7 @@ from nightshift_agent.budget import (
     Budget,
     BudgetExhausted,
     Keep,
+    Limit,
     Limits,
     Reservation,
     Role,
@@ -49,6 +50,7 @@ from nightshift_agent.method import (
     REPEAT,
     Method,
 )
+from nightshift_agent.pace import NoRequestsLeft, Pace, no_wait
 from nightshift_agent.reader import (
     CLAIMS,
     REVIEW,
@@ -105,15 +107,19 @@ def investigate(
     run_id: str,
     *,
     limits: Limits | None = None,
+    pace: Pace = no_wait,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> RunResult:
     """Run an investigation, or continue the one with this ID.
 
     `toolbox` must be new. Its earlier calls are restored from the saved steps.
+    `pace` spaces out the requests, which counts as working time.
     """
     journal = Journal(store, run_id, clock)
-    run = _Investigation(method, gateway, toolbox, journal, limits or Limits(), sleep)
+    run = _Investigation(
+        method, gateway, toolbox, journal, limits or Limits(), pace, sleep
+    )
     return run.run()
 
 
@@ -125,6 +131,7 @@ class _Investigation:
         toolbox: Toolbox,
         journal: Journal,
         limits: Limits,
+        pace: Pace,
         sleep: Callable[[float], None],
     ) -> None:
         self.method = method
@@ -132,6 +139,7 @@ class _Investigation:
         self.toolbox = toolbox
         self.journal = journal
         self.budget = Budget(limits, gateway.price)
+        self.pace = pace
         self.sleep = sleep
         self.observed = toolbox.observe()
         self.ledger = Ledger()
@@ -290,6 +298,8 @@ class _Investigation:
             self.budget.advance(self.journal.elapsed)
             try:
                 held = self.budget.reserve_call(role, prompt, keep)
+                if not self.journal.replaying:
+                    self._wait_for_turn(held, keep)
             except BudgetExhausted:
                 if failures:  # The provider used it up, and not the agent.
                     raise _Outage(problem) from None
@@ -327,6 +337,21 @@ class _Investigation:
             if wait >= self.budget.seconds_left(keep):
                 raise _Outage(problem)
             self.journal.step(Waited, partial(self._wait, wait))
+
+    def _wait_for_turn(self, held: Reservation, keep: Keep) -> None:
+        """Nothing is saved: after a crash, the request gets a new turn."""
+        try:
+            wait = self.pace(held.input_tokens)
+        except NoRequestsLeft:
+            self.budget.release(held)
+            raise BudgetExhausted(Limit.REQUESTS) from None
+        self.budget.advance(self.journal.now)
+        if wait >= self.budget.seconds_left(keep):
+            self.budget.release(held)
+            raise BudgetExhausted(Limit.WALL_SECONDS)
+        if wait > 0:
+            self.sleep(wait)
+            self.budget.advance(self.journal.now)
 
     def _call(
         self, request: Request, held: Reservation, number: int, seconds: float

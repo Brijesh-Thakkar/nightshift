@@ -29,6 +29,7 @@ class Limit(StrEnum):
     PROMPT_TOKENS = "prompt_tokens"
     OUTPUT_TOKENS = "output_tokens"
     WALL_SECONDS = "wall_seconds"
+    REQUESTS = "requests"  # Set aside for the run by whoever started it.
     COST = "cost"
 
 
