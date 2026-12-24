@@ -5,6 +5,7 @@ It doesn't retry. A retry needs budget and has to be saved, so the loop decides.
 
 import hashlib
 import time
+from collections.abc import Callable
 
 from nightshift_agent.budget import Reservation, Role
 from nightshift_agent.gateway.adapter import Adapter, CallFailed
@@ -52,14 +53,19 @@ class Gateway:
         effort: Effort = Effort.MEDIUM,
         *,
         price: Price | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """`price` is for the scripted model only. Others come from prices.toml."""
+        """`price` is for the scripted model only. Others come from prices.toml.
+
+        `clock` measures the latency. Tests that compare results stop it.
+        """
         self.price = price or price_of(model)
         if self.price.provider is not adapter.provider:
             raise UnknownModel(
                 f"there is no price for this model at {adapter.provider}"
             )
         self._adapter = adapter
+        self._clock = clock
         self.model = model
         self.effort = effort
 
@@ -70,14 +76,14 @@ class Gateway:
     def attempt(
         self, request: Request, held: Reservation, number: int, seconds: float
     ) -> Attempt:
-        started = time.monotonic()
+        started = self._clock()
         reply: Reply | None = None
         failed: CallFailed | None = None
         try:
             reply = self._adapter.send(request, seconds)
         except CallFailed as error:
             failed = error
-        latency = int((time.monotonic() - started) * 1000)
+        latency = int((self._clock() - started) * 1000)
         if reply is not None:
             cost = self.price.cost(reply.tokens)
         else:
