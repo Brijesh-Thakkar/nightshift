@@ -110,6 +110,7 @@ def test_openapi_also_updates_the_typescript_types() -> None:
         ("lab-plan", "lab/faults/incident.py plan --split"),
         ("lab-record", "lab/faults/incident.py record --split"),
         ("lab-report", "lab/faults/incident.py report --split"),
+        ("lab-replay", "lab/faults/incident.py replay --raw"),
     ],
 )
 def test_lab_commands(target: str, command: str) -> None:
@@ -127,6 +128,13 @@ def test_the_download_needs_the_number_of_a_run() -> None:
         [MAKE, "bundles-get"], cwd=ROOT, capture_output=True, text=True, check=False
     )
     assert result.returncode != 0 and "RUN_ID" in result.stderr
+
+
+def test_a_repetition_needs_a_file() -> None:
+    result = subprocess.run(  # noqa: S603  (fixed arguments)
+        [MAKE, "lab-replay"], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    assert result.returncode != 0 and "RAW" in result.stderr
 
 
 def test_the_alert_test_uses_the_pinned_prometheus() -> None:

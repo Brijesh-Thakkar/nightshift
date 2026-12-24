@@ -234,6 +234,14 @@ lab-record: require-uv
 lab-report: require-uv
 	@$(RECORD) report --split "$$SPLIT" --seed "$$SEED" --numbers "$$NUMBERS" --out recorded
 
+# Repeat the export and the checks of a trial recording that failed. It needs no cluster.
+RAW ?=
+export RAW
+.PHONY: lab-replay
+lab-replay: require-uv
+	@test -n "$$RAW" || { echo "Give the file: make lab-replay RAW=bundles/raw/123-0.zip" >&2; exit 1; }
+	@$(RECORD) replay --raw "$$RAW" --out recorded/replay
+
 # Download the incidents of one run of the record workflow, and check every hash.
 .PHONY: bundles-get
 bundles-get: require-uv
