@@ -4,6 +4,14 @@
 !uv.lock
 !apps/api/pyproject.toml
 !apps/api/src
+!apps/worker/pyproject.toml
+!apps/worker/src
+!packages/agent/pyproject.toml
+!packages/agent/src
 !packages/core/pyproject.toml
 !packages/core/src
+!packages/runs/pyproject.toml
+!packages/runs/src
+!packages/telemetry/pyproject.toml
+!packages/telemetry/src
 **/__pycache__
