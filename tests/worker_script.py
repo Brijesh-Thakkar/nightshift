@@ -8,6 +8,7 @@ here. Nothing any of them says is ever a result.
 import datetime
 import os
 import signal
+import sys
 import time
 from collections.abc import Mapping
 from hashlib import sha256
@@ -37,6 +38,7 @@ from nightshift_agent.gateway.adapter import CallFailed, failed_status
 from nightshift_agent.gateway.gateway import Gateway
 from nightshift_agent.gateway.messages import Reply, Request
 from nightshift_worker.bundles import pins_text
+from nightshift_worker.investigation import Job, run
 
 AUDIENCE = "https://worker.example.test"
 ACCOUNT = "tasks-invoker@example-project.iam.gserviceaccount.com"
@@ -134,6 +136,13 @@ def always_fails() -> Gateway:
         return failed_status(500, "api_error", None)
 
     return fake_gateway(answer)
+
+
+def lingers(job: Job) -> None:
+    """An investigation whose process stays for a moment after its end."""
+    code = run(job)
+    time.sleep(1.5)
+    sys.exit(code)
 
 
 def write_incident(root: Path) -> tuple[Path, dict[str, str]]:
