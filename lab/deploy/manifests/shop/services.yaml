@@ -1,0 +1,762 @@
+# The seven services and the payment provider. All use one image, and the argument picks
+# the service. Everything that differs between them is in `env`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gateway
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [gateway]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+            - name: SHOP_CATALOG_URL
+              value: http://catalog:8080
+            - name: SHOP_CART_URL
+              value: http://cart:8080
+            - name: SHOP_CHECKOUT_URL
+              value: http://checkout:8080
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  selector:
+    app.kubernetes.io/name: catalog
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: catalog
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: catalog
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: catalog
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [catalog]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+            - name: SHOP_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: catalog-database, key: url}
+            - name: SHOP_REDIS_URL
+              value: redis://redis:6379/0
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart
+spec:
+  selector:
+    app.kubernetes.io/name: cart
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cart
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cart
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cart
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [cart]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+            - name: SHOP_REDIS_URL
+              value: redis://redis:6379/0
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+spec:
+  selector:
+    app.kubernetes.io/name: checkout
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: checkout
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: checkout
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: checkout
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [checkout]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+            - name: SHOP_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: checkout-database, key: url}
+            - name: SHOP_REDIS_URL
+              value: redis://redis:6379/0
+            - name: SHOP_CART_URL
+              value: http://cart:8080
+            - name: SHOP_INVENTORY_URL
+              value: http://inventory:8080
+            - name: SHOP_PAYMENT_URL
+              value: http://payment:8080
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+spec:
+  selector:
+    app.kubernetes.io/name: inventory
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: inventory
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: inventory
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: inventory
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [inventory]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+            - name: SHOP_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: inventory-database, key: url}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+spec:
+  selector:
+    app.kubernetes.io/name: payment
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payment
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: payment
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: payment
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [payment]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+            - name: SHOP_REDIS_URL
+              value: redis://redis:6379/0
+            - name: SHOP_PROVIDER_URL
+              value: http://payment-provider:8080
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifier
+spec:
+  selector:
+    app.kubernetes.io/name: notifier
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: notifier
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: notifier
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: notifier
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [notifier]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+            - name: SHOP_REDIS_URL
+              value: redis://redis:6379/0
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-provider
+spec:
+  selector:
+    app.kubernetes.io/name: payment-provider
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-provider
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payment-provider
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: payment-provider
+    spec:
+      terminationGracePeriodSeconds: 20
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: payment-provider
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [payment-provider]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SHOP_HOST
+              value: 0.0.0.0
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_FLAGS_FILE
+              value: /etc/shop/flags.json
+            - name: SHOP_METRIC_INTERVAL_S
+              value: "5"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.telemetry:4318
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          startupProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          lifecycle:
+            # New requests go elsewhere before the process is asked to stop.
+            preStop:
+              sleep: {seconds: 3}
+          volumeMounts:
+            - {name: flags, mountPath: /etc/shop, readOnly: true}
+      volumes:
+        - name: flags
+          configMap: {name: feature-flags}

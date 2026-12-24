@@ -1,0 +1,61 @@
+# Creates the tables, then adds the products. Running it again changes nothing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: database-setup
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: database-setup
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [migrate]
+          env:
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_OWNER_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: setup-database, key: url}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+      containers:
+        - name: seed
+          image: registry.shop.internal/shop:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: [seed]
+          env:
+            - name: SHOP_VERSION
+              value: 0.1.0
+            - name: SHOP_OWNER_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: setup-database, key: url}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true

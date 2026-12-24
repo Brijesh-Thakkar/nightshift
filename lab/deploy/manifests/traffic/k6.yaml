@@ -1,0 +1,56 @@
+# The customers. One run repeats the same day for six hours.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k6
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: k6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k6
+    spec:
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        runAsGroup: 12345
+        fsGroup: 12345
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: k6
+          image: docker.io/grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+          imagePullPolicy: IfNotPresent
+          args:
+            - run
+            - --no-usage-report
+            - --quiet
+            - --summary-mode=compact
+            - /scripts/visits.js
+          env:
+            - name: GATEWAY_URL
+              value: http://gateway.shop:8080
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: home, mountPath: /home/k6}
+      volumes:
+        - name: scripts
+          configMap: {name: visits}
+        - name: home
+          emptyDir: {sizeLimit: 16Mi}

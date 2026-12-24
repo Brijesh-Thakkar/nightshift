@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the pinned development tools into .tools, and nowhere else.
 # Every download is checked against a SHA-256 before it is moved into place.
+# Usage: bootstrap.sh [lab]. With "lab" it installs only what the lab needs.
 set -euo pipefail
 
 UV_VERSION="0.14.0"
@@ -23,11 +24,23 @@ TOFU_VERSION="1.13.11"
 TOFU_URL="https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_amd64.tar.gz"
 TOFU_SHA256="a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44"
 
+KIND_VERSION="0.33.0"
+KIND_URL="https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64"
+KIND_SHA256="aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d"
+
 PYTHON_VERSION="3.15.3"
 
 fail() {
   echo "bootstrap: $*" >&2
   exit 1
+}
+
+chosen="${1:-dev}"
+[[ "$chosen" =~ ^(dev|lab)$ ]] || fail "usage: bootstrap.sh [lab]"
+
+# wanted <set>: does the chosen set of tools include this one?
+wanted() {
+  [ "$chosen" = "$1" ]
 }
 
 platform="$(uname -s) $(uname -m)"
@@ -77,7 +90,9 @@ else
   echo "installed uv $UV_VERSION"
 fi
 
-if has_version "$GITLEAKS_VERSION" "$bin/gitleaks" version; then
+if ! wanted dev; then
+  :
+elif has_version "$GITLEAKS_VERSION" "$bin/gitleaks" version; then
   echo "gitleaks $GITLEAKS_VERSION is already installed"
 else
   download "$GITLEAKS_URL" "$GITLEAKS_SHA256" "$work/gitleaks.tar.gz"
@@ -86,7 +101,9 @@ else
   echo "installed gitleaks $GITLEAKS_VERSION"
 fi
 
-if has_version "$ACTIONLINT_VERSION" "$bin/actionlint" -version; then
+if ! wanted dev; then
+  :
+elif has_version "$ACTIONLINT_VERSION" "$bin/actionlint" -version; then
   echo "actionlint $ACTIONLINT_VERSION is already installed"
 else
   download "$ACTIONLINT_URL" "$ACTIONLINT_SHA256" "$work/actionlint.tar.gz"
@@ -95,7 +112,9 @@ else
   echo "installed actionlint $ACTIONLINT_VERSION"
 fi
 
-if has_version "$OSV_SCANNER_VERSION" "$bin/osv-scanner" --version; then
+if ! wanted dev; then
+  :
+elif has_version "$OSV_SCANNER_VERSION" "$bin/osv-scanner" --version; then
   echo "osv-scanner $OSV_SCANNER_VERSION is already installed"
 else
   download "$OSV_SCANNER_URL" "$OSV_SCANNER_SHA256" "$work/osv-scanner"
@@ -103,13 +122,25 @@ else
   echo "installed osv-scanner $OSV_SCANNER_VERSION"
 fi
 
-if has_version "$TOFU_VERSION" "$bin/tofu" version; then
+if ! wanted dev; then
+  :
+elif has_version "$TOFU_VERSION" "$bin/tofu" version; then
   echo "OpenTofu $TOFU_VERSION is already installed"
 else
   download "$TOFU_URL" "$TOFU_SHA256" "$work/tofu.tar.gz"
   tar -xzf "$work/tofu.tar.gz" -C "$work" --no-same-owner tofu
   install_binary "$work/tofu"
   echo "installed OpenTofu $TOFU_VERSION"
+fi
+
+if ! wanted lab; then
+  :
+elif has_version "$KIND_VERSION" "$bin/kind" version; then
+  echo "kind $KIND_VERSION is already installed"
+else
+  download "$KIND_URL" "$KIND_SHA256" "$work/kind"
+  install_binary "$work/kind"
+  echo "installed kind $KIND_VERSION"
 fi
 
 # uv checks Python's SHA-256 itself, against the list built into the pinned uv.

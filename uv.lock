@@ -904,10 +904,16 @@ dev = [
     { name = "mypy" },
     { name = "nodejs-wheel-binaries" },
     { name = "pixeltable-pgserver" },
+    { name = "pydantic" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "types-pyyaml" },
     { name = "zizmor" },
+]
+lab = [
+    { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -934,10 +940,16 @@ dev = [
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "nodejs-wheel-binaries", specifier = "==24.19.0" },
     { name = "pixeltable-pgserver", specifier = ">=0.7.2" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pytest", specifier = ">=9.2.0" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "ruff", specifier = ">=0.17.7" },
     { name = "types-pyyaml", specifier = ">=6.0.12" },
     { name = "zizmor", specifier = ">=1.33.1" },
+]
+lab = [
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
 ]
 
 [[package]]

@@ -1,0 +1,8 @@
+# The feature flags, as one file for all services. Change them with the change tool only.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: feature-flags
+data:
+  flags.json: |
+    {"payment_fallback": false}

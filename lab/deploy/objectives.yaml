@@ -1,0 +1,31 @@
+# The shop's service-level objectives (LAB-06). `make lab-rules` turns this file into the
+# Prometheus rules in manifests/telemetry/config/rules.yaml.
+#
+# Both are measured at the gateway, because that is what a customer sees. An answer such
+# as "payment declined" or "out of stock" is correct, so only 5xx answers count as failed.
+objectives:
+  - id: checkout_success
+    alert: CheckoutSuccessLow
+    summary: Checkout success is below its objective.
+    service: gateway
+    kind: success
+    target: 99 # percent of orders
+    method: POST
+    route: /api/orders
+  - id: gateway_p95_latency
+    alert: GatewayLatencyHigh
+    summary: The gateway's p95 latency is above its objective.
+    service: gateway
+    kind: latency
+    target: 500 # ms for 95% of all requests
+    percentile: 95
+
+# The burn rate says how many times faster than allowed the error budget is used up. An
+# alert needs it over both windows: the long one ignores blips, and the short one ends the
+# alert soon after recovery. Google's SRE workbook uses 1 h and 5 min for a month. A run
+# of the lab lasts about 15 minutes, so these windows are much shorter.
+burn_rates:
+  - {severity: page, factor: 10, long: 2m, short: 30s}
+  - {severity: ticket, factor: 2, long: 5m, short: 1m}
+
+evaluation_interval: 5s
