@@ -1,6 +1,6 @@
 # Go live for the first time
 
-This puts the page, the API and the database online. A person does it by hand, once. After that, `deploy.yml` deploys the API and Cloudflare deploys the page.
+This puts the page, the API and the database online. A person does it by hand, once. After that, `deploy.yml` deploys the API and Cloudflare deploys the page. [public-runs.md](public-runs.md) then adds live runs.
 
 None of this has been run against a real account yet. If a step shows something else than described here, stop and find out why before going on.
 
@@ -92,7 +92,7 @@ make prod-db
 
 Check that the host is the one in Neon and has no `-pooler` in it, then type `yes`.
 
-You should see: that the roles are ready, that the database is migrated and `nightshift_migrator` can't sign in, and `Set database_url_version = 1`.
+You should see: that the roles are ready, that the database is migrated and `nightshift_migrator` can't sign in, and `Set database_url_version = 1`. It also prints `Set worker_database_url_version = 1`. Keep that number for [public-runs.md](public-runs.md).
 
 ## 5. Signing key
 
@@ -159,6 +159,7 @@ The Worker already exists and is called `nightshift`. Don't rename it: `name` in
 1. In **Workers & Pages**, open the Worker `nightshift`.
 2. In Google's **Secret Manager**, open `edge-hmac-key`, version 1, and copy the value.
 3. In the Worker's **Settings → Variables and Secrets**, add `EDGE_HMAC_KEY` with the type **Secret**, and paste it. Then copy something else, to clear the clipboard.
+   Add `TURNSTILE_SECRET_KEY` in the same way. Step 1 of [public-runs.md](public-runs.md) says where it comes from. A build fails without it.
 4. In **Settings → Builds**, connect the GitHub repository:
 
 | Setting | Value |
@@ -177,7 +178,7 @@ If the page says that the API can't be reached, open the Worker's logs and read 
 
 | Reason | Meaning |
 |---|---|
-| `bad_settings` | `API_ORIGIN` or `EDGE_HMAC_KEY` is missing or malformed |
+| `bad_settings` | `API_ORIGIN`, `TURNSTILE_ORIGIN` or a secret is missing or malformed |
 | `signature_refused` | The two keys differ |
 | `not_json` | The service still serves Google's example page |
 
