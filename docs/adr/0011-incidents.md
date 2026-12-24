@@ -1,6 +1,6 @@
 # 0011: Recorded incidents
 
-**Status:** accepted, 24 December 2026. Nothing has been recorded yet, and **there is no result**. The workflow runs for the first time when this is merged.
+**Status:** accepted, 24 December 2026. Nothing has been accepted yet, and **there is no result**. The first run recorded three trials and rejected all of them, because the export didn't know a label that only a cluster adds to a log line.
 
 ## Context
 
@@ -15,6 +15,9 @@ LAB-10 to LAB-15 ask for 24 kinds of problems, each really caused on the lab, wi
 - **The window ends before the fix.** The fix starts at least one second later, its changes are looked for in the bundle, and only `recovery.parquet` holds what comes after.
 - **Traces are read during the run,** every 30 seconds, because Jaeger keeps a limited number. All traces with an error are kept, and 10% of the others.
 - **The bundle's ID is random.** The label and the reason of a rejection go to another folder and another artifact.
+- **Everything is read before anything is judged.** An unknown name fails the recording, but only after all tables were read, and one message lists all of them.
+- **A failed trial keeps the stores' raw answers.** Only for the sample and the pilot, in an artifact of its own, at most 40 MB, for three days. The lab's passwords are replaced first. If they can't be read, nothing is kept. `make lab-replay` repeats the export and the checks on the file.
+- **A pod that is gone counts for 30 more seconds.** Prometheus alone would show its last values for five minutes, and add up the limits and connections of the old and the new pod after each new version.
 - **Every number that was asked for is counted.** A job that dies without an outcome counts as lost. The rejection rate is in the summary of each run.
 - **The baselines must run, and their answer is never looked at.** A dataset without the incidents that a baseline gets wrong would be worthless.
 
@@ -43,7 +46,7 @@ An incident without a problem needs an alert too, but neither an impact nor a fi
 
 ## Consequences and limits
 
-- **The first run is the first test.** Only a runner has a cluster. The parts that touch it were tested against stand-ins, and most problems were tried with the shop's real processes on a laptop.
+- **Only a runner has a cluster.** The parts that touch it were tested against stand-ins, and most problems were tried with the shop's real processes on a laptop. The export was tried there with the real Collector and stores, but with a made-up Kubernetes API.
 - **The log says no type, but the number does.** The plan's code is public, so somebody with the split, the seed and the number can work out the type. The agent sees none of these, and they aren't in the bundle.
 - **Artifacts of a public repository** can be downloaded by anybody who is signed in to GitHub. For three days that includes the labels of dev and validation. It must not happen with the test split, so the command and the workflow refuse it for now.
 - **The pilot and pull requests show details** of a failure in the log, because they aren't part of the dataset.
