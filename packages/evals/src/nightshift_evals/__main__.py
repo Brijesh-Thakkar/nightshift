@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from nightshift_agent.gateway.connect import GatewayError, connect
+from nightshift_agent.pace import LocalPace
 from nightshift_agent.store import FileStore, StoreError
 from nightshift_evals.agent_runner import (
     BudgetError,
@@ -61,6 +62,11 @@ def main(arguments: Sequence[str] | None = None) -> int:
     agent.add_argument(
         "--max-usd", type=_amount, required=True, help="limit of the whole command"
     )
+    # A little below what is reported for the free tier. 0 is for a paid key.
+    agent.add_argument(
+        "--requests-per-minute", type=_limit, default=10, help="0 means no limits"
+    )
+    agent.add_argument("--tokens-per-minute", type=_limit, default=200_000)
     agent.add_argument("--session", type=_session, help="continue a stopped command")
     agent.add_argument(FLAG, action="store_true", dest="allow_test")
     commands.add_parser("report", help="print the report of all results files")
@@ -107,9 +113,16 @@ def _run_agent(options: argparse.Namespace) -> None:
     folder = options.repo / SESSIONS / session
     open_session(folder, code_version(options.repo))
     print(f"If this stops, continue it with --session {session}", flush=True)
+    pace = (
+        LocalPace(options.requests_per_minute, options.tokens_per_minute)
+        if options.requests_per_minute
+        else None
+    )
     for method in systems:
         store = FileStore(folder / options.split.value)
-        results = run_system(method, gateway, dataset, state, store, options.seeds)
+        results = run_system(
+            method, gateway, dataset, state, store, options.seeds, pace
+        )
         print(f"wrote {save_results(options.repo / RUNS, results)}", flush=True)
 
 
@@ -129,6 +142,12 @@ def _amount(text: str) -> Decimal:
     if not amount.is_finite() or amount <= 0:
         raise argparse.ArgumentTypeError("must be more than 0")
     return amount
+
+
+def _limit(text: str) -> int:
+    if not re.fullmatch(r"\d{1,9}", text):
+        raise argparse.ArgumentTypeError("must be a whole number")
+    return int(text)
 
 
 def _seeds(text: str) -> int:

@@ -5,6 +5,8 @@ failed, was refused or ran out of budget stays in the results and counts as wron
 """
 
 import hashlib
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -13,6 +15,7 @@ from nightshift_agent.budget import Limits
 from nightshift_agent.gateway.gateway import Gateway
 from nightshift_agent.loop import investigate
 from nightshift_agent.method import Method
+from nightshift_agent.pace import LocalPace, no_wait
 from nightshift_agent.steps import RunResult
 from nightshift_agent.store import RunStore, StoreError
 from nightshift_evals.dataset import Dataset
@@ -67,8 +70,14 @@ def run_system(
     state: GitState,
     store: RunStore,
     seeds: int,
+    pace: LocalPace | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> ResultsFile:
-    """`seeds` only repeats the runs. No provider lets us set a real seed."""
+    """`seeds` only repeats the runs. No provider lets us set a real seed.
+
+    With `pace`, each run starts when the requests of the one before no longer count.
+    Otherwise its place in the list would decide how much of its time it spends waiting.
+    """
     created_at = datetime.now(UTC)
     incidents, runs = [], []
     for item in dataset.items:
@@ -84,8 +93,12 @@ def run_system(
         )
         for seed in range(seeds):
             run_id = f"{method.name}-{item.label.incident_id}-{seed}"
+            if pace is not None:
+                sleep(pace.rest())
             with open_replay(item.folder) as toolbox:
-                result = investigate(method, gateway, toolbox, store, run_id)
+                result = investigate(
+                    method, gateway, toolbox, store, run_id, pace=pace or no_wait
+                )
             print(f"{run_id}: {result.stop.value} {result.detail}".rstrip(), flush=True)
             runs.append(_as_run(item.label.incident_id, seed, result))
     return ResultsFile(

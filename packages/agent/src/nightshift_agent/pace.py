@@ -89,3 +89,8 @@ class LocalPace:
         )
         self._booked.append(Booked(turn, input_tokens))
         return turn - now
+
+    def rest(self) -> float:
+        """Return the seconds until no earlier request counts any more."""
+        last = max((item.at for item in self._booked), default=None)
+        return 0.0 if last is None else max(0.0, last + WINDOW_S - self._clock())
