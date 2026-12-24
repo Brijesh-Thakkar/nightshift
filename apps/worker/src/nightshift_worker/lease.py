@@ -94,6 +94,16 @@ def beat(database: Database, lease: Lease) -> bool:
     return database.run(work)
 
 
+def has_ended(database: Database, run_id: str) -> bool:
+    """Whether nobody has to work on this run any more."""
+    row = database.run(
+        lambda connection: connection.execute(
+            "SELECT 1 FROM runs WHERE id = %s AND finished_at IS NULL", (run_id,)
+        ).fetchone()
+    )
+    return row is None
+
+
 def let_go(database: Database, lease: Lease) -> None:
     """Allow the next delivery of the task to go on at once."""
 
