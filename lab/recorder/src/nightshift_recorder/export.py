@@ -380,8 +380,10 @@ class TraceReader:
     jaeger: Source
     kept: dict[str, list[Row]] = field(default_factory=dict)
     failed: set[str] = field(default_factory=set)
+    reads: list[tuple[float, float]] = field(default_factory=list)
 
     def read(self, start: float, end: float) -> None:
+        self.reads.append((start, end))
         begin = start
         while begin < end:
             stop = min(end, begin + TRACE_SLICE_S)

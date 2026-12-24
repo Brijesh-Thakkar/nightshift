@@ -1,5 +1,6 @@
 """A whole recording, against stand-ins for the lab, with a clock that never waits."""
 
+import json
 import re
 import threading
 from collections.abc import Callable, Iterator
@@ -7,6 +8,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 from shop_words import revealing_words
@@ -14,7 +16,7 @@ from test_recorder_export import Reply, matrix, trace
 
 from changes import Change
 from incident import Recording, allowed, main, numbers, record, send
-from kubectl import LabError
+from kubectl import Answer, LabError
 from nightshift_core.label import IncidentKind, Label
 from nightshift_evals.dataset import Split as DataSplit
 from nightshift_evals.dataset import load_split
@@ -71,6 +73,8 @@ class World:
         self.relies_on_cache = True
 
     def do(self, operation: Operation) -> list[Change]:
+        if self.broken == "perform":
+            raise LabError("no connection")
         self.done.append((self.clock.now, operation))
         if not isinstance(operation, Recorded):
             return []
@@ -158,10 +162,19 @@ class Store:
             labels = {"service_name": "gateway"}
         return matrix((labels, found)) if found else matrix()
 
-    def request(self, method: str, path: str) -> Reply:
-        assert self.name == "jaeger"
+    def request(self, method: str, path: str) -> Answer:
+        """The recording of a pilot asks everything like this, to keep the answers."""
+        address = urlsplit(path)
+        if self.name == "jaeger":
+            return self.traces(path)
+        if address.path == "/api/v1/series":
+            return answer(200, {"data": []})
+        query = dict(parse_qsl(address.query))
+        return answer(200, self.get(address.path, **query))
+
+    def traces(self, path: str) -> Answer:
         if "gateway" not in path:
-            return Reply(404, None)
+            return answer(404, None)
         begin = re.search(r"start_time_min=([^&]+)Z", path)
         assert begin is not None
         low = datetime.fromisoformat(begin[1].replace("%3A", ":") + "+00:00")
@@ -173,7 +186,11 @@ class Store:
         span["traceId"] = f"{nanos:032x}"
         name = {"key": "service.name", "value": {"stringValue": "gateway"}}
         group = {"resource": {"attributes": [name]}, "scopeSpans": [{"spans": [span]}]}
-        return Reply(200, {"result": {"resourceSpans": [group]}})
+        return answer(200, {"result": {"resourceSpans": [group]}})
+
+
+def answer(status: int, body: object) -> Answer:
+    return Answer(status, json.dumps(body).encode())
 
 
 def recording(world: World, out: Path) -> Recording:

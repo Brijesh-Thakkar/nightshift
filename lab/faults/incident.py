@@ -3,9 +3,12 @@
     python lab/faults/incident.py plan --split dev --seed 1 --count 40
     python lab/faults/incident.py record --split dev --seed 1 --number 0 --out DIR
     python lab/faults/incident.py report --numbers "[0, 1]" --out DIR
+    python lab/faults/incident.py replay --raw FILE --out DIR
 
 The log never says what an incident is about. For the dataset it names only the step
-that failed. The rest is in DIR/private, together with the labels.
+that failed. The rest is in DIR/private, together with the labels. If the sample or the
+pilot fails, DIR/raw has the raw answers of the stores, and `replay` repeats the export
+and the checks on them.
 """
 
 import argparse
@@ -20,12 +23,13 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import urlencode
+from urllib.parse import unquote_plus, urlencode, urlsplit
 from uuid import uuid4
 
 from shop_words import revealing_words
@@ -58,6 +62,7 @@ from nightshift_recorder.export import (
 )
 from nightshift_recorder.outcome import Outcome, Reason, report
 from nightshift_recorder.writer import Span, new_incident_id, write_bundle
+from raw_answers import Doors, Facts, Kept, RawError, Saved
 from stage import Stage
 
 MIN_DEGRADED_S = 360
@@ -69,11 +74,14 @@ LAG_S = 20
 TRACE_PAUSE_S = 30
 WARM_THREADS = 3
 WARM_ATTEMPTS = 5
+WITH_LOGIN = ("setup", "catalog", "checkout", "inventory")
 STORES = {"prometheus": 9090, "loki": 3100, "jaeger": 16686}
 # Labels, outcomes and details. Never uploaded together with the bundles.
 PRIVATE = "private"
+RAW = "raw"
 # These two aren't part of the dataset, so their log may explain a failure.
 OPEN = (Split.PILOT, Split.SAMPLE)
+ALL_SERIES = {"match[]": '{__name__!=""}'}
 FAULT_ID = re.compile(r"\bF\d\d\b")
 
 
@@ -92,15 +100,6 @@ class Performer(Protocol):
     def close(self) -> None: ...
 
 
-class Doors(Protocol):
-    """Ways into the lab: the three stores, the shop, its change log and passwords."""
-
-    def store(self, name: str) -> AbstractContextManager[HttpClient]: ...
-    def shop(self) -> AbstractContextManager[HttpClient]: ...
-    def changes(self) -> list[Change]: ...
-    def passwords(self) -> list[str]: ...
-
-
 @dataclass
 class ClusterDoors:
     lab: Lab
@@ -115,9 +114,16 @@ class ClusterDoors:
         return ChangeLog(self.lab.kubectl, Role.OPERATOR).read()
 
     def passwords(self) -> list[str]:
-        found = self.lab.kubectl.find("secret", "postgres-passwords", SHOP)
-        data = found["data"] if found else {}
-        return [base64.b64decode(value).decode() for value in data.values()]
+        """Return every password of the database, and those in the services' URLs."""
+        names = ["postgres-passwords", *(f"{name}-database" for name in WITH_LOGIN)]
+        found = [self.lab.kubectl.find("secret", name, SHOP) for name in names]
+        values = [
+            base64.b64decode(value).decode()
+            for secret in found
+            if secret
+            for value in secret["data"].values()
+        ]
+        return [urlsplit(v).password or v if "://" in v else v for v in values]
 
 
 @dataclass
@@ -131,9 +137,17 @@ class Recording:
     step: str = ""
     begin: float = 0.0
     onsets: list[float] = field(default_factory=list)
-    harmless: list[Change] = field(default_factory=list)
+    harmless: list[str] = field(default_factory=list)
     last_change: float = 0.0
     problems: list[BaseException] = field(default_factory=list)
+    end: float = 0.0
+    fixes: list[str] = field(default_factory=list)
+    recovered: bool = False
+    read_at: float = 0.0
+    secrets: set[str] = field(default_factory=set)
+    jaeger: TraceReader | None = None
+    kept: Kept | None = None
+    reads: Sequence[tuple[float, float]] = ()  # Of the traces, in a repetition.
 
     def say(self, step: str) -> None:
         self.step = step
@@ -153,9 +167,12 @@ class Recording:
         self.say("Wait until everything is normal")
         self.wait_until_normal()
 
+        if plan.split in OPEN:
+            self.doors = self.kept = Kept(self.doors)
+        self.learn_passwords()
         self.begin = self.clock()
         done = threading.Event()
-        jaeger = TraceReader(Reopened(self.doors, "jaeger"))
+        jaeger = self.jaeger = TraceReader(Reopened(self.doors, "jaeger"))
         helpers = [threading.Thread(target=self.collect, args=(jaeger, done))]
         helpers += [
             threading.Thread(target=self.write_as_customer, args=(message, done))
@@ -166,7 +183,7 @@ class Recording:
             helper.start()
         try:
             self.perform()
-            end = self.wait_for_the_end()
+            self.end = self.wait_for_the_end()
         finally:
             done.set()
         for helper in helpers:
@@ -176,22 +193,29 @@ class Recording:
         if self.problems:
             raise self.problems[0]
 
+        self.learn_passwords()  # One of them may have changed since the beginning.
         self.say("Take the problem away, and wait for the shop to recover")
-        span = Span(self.begin, end)
         self.sleep(1)  # So nothing of the fix can carry the window's last moment.
-        fix = self.fix()
-        recovered = self.wait_for_recovery(span)
+        self.fixes = [change.id for change in self.fix()]
+        self.recovered = self.wait_for_recovery(Span(self.begin, self.end))
+        self.read_at = self.clock()
 
         self.say("Read what was recorded")
-        jaeger.read(max(self.begin, end - TRACE_PAUSE_S - LAG_S), end)
+        jaeger.read(self.last_traces(), self.end)
+        return self.finish(jaeger)
+
+    def finish(self, jaeger: TraceReader) -> str:
+        """Export and check. This needs only the stores, so it can be repeated."""
+        plan, span = self.plan, Span(self.begin, self.end)
+        # All of it is read before anything is judged, so one run shows every problem.
+        tables = self.read_tables(span, jaeger)
         with self.doors.store("prometheus") as prometheus:
             alert = self.alert(prometheus, span)
-            measured = impact.measure(prometheus, span.start, self.onsets[0], end)
+            measured = impact.measure(prometheus, span.start, self.onsets[0], span.end)
         if plan.causes and not impact.is_enough(measured):
             raise Rejected(Reason.WEAK, measured.model_dump_json())
-        if not recovered:
+        if not self.recovered:
             raise Rejected(Reason.NOT_RECOVERED, measured.model_dump_json())
-        tables = self.read_tables(span, jaeger)
         label = self.label(alert.incident_id, measured if plan.causes else None)
 
         self.say("Write and check the bundle")
@@ -199,12 +223,104 @@ class Recording:
             folder = write_bundle(self.out / "bundles", alert, span, tables)
         except RecordError as error:
             raise Rejected(Reason.TOO_LARGE, str(error)) from error
-        self.check(folder, [change.id for change in fix])
+        self.check(folder)
         labels = self.out / PRIVATE / "labels"
         labels.mkdir(parents=True, exist_ok=True)
         path = labels / f"{alert.incident_id}.json"
         path.write_text(label.model_dump_json(indent=2), encoding="utf-8")
         return alert.incident_id
+
+    def last_traces(self) -> float:
+        """The helper stops reading up to this long before the end."""
+        return max(self.begin, self.end - TRACE_PAUSE_S - LAG_S)
+
+    def learn_passwords(self) -> None:
+        self.secrets |= set(self.doors.passwords())
+
+    # After a failure
+
+    def keep_raw(self, reason: Reason) -> None:
+        """Keep what the stores answered. A problem here must not hide the failure."""
+        if self.kept is None:
+            return
+        path = self.out / RAW / f"{self.plan.number}.zip"
+        try:
+            self.learn_passwords()
+            self.ask_the_rest()
+            self.kept.write(path, self.facts(reason), self.secrets)
+        except (LabError, RawError) as error:
+            print(f"The raw answers were not kept: {error}")
+        except Exception as error:  # noqa: BLE001  (see above)
+            print(f"The raw answers were not kept: {type(error).__name__}")
+        else:
+            size = path.stat().st_size / 1e6
+            print(
+                f"The raw answers are kept, in {size:.1f} MB. Repeat the export with:"
+            )
+            print("  make lab-replay RAW=<the file in the artifact>")
+
+    def ask_the_rest(self) -> None:
+        """Ask what the export would still have asked. Each question may fail alone."""
+        self.end = self.end or self.clock()
+        self.read_at = self.read_at or self.clock()
+        span, jaeger = Span(self.begin, self.end), self.jaeger
+
+        def prometheus(ask: Callable[[HttpClient], object]) -> Callable[[], object]:
+            return partial(self.with_store, "prometheus", ask)
+
+        def loki(ask: Callable[[HttpClient], object]) -> Callable[[], object]:
+            return partial(self.with_store, "loki", ask)
+
+        start, end, names = span.start, span.end, PodNames()
+        questions: list[Callable[[], object]] = [
+            self.doors.changes,
+            prometheus(lambda p: read_metrics(p, start, end)),
+            prometheus(lambda p: read_metrics(p, end + 1, self.read_at)),
+            prometheus(lambda p: read_states(p, start, end, names)),
+            prometheus(lambda p: self.alert(p, span)),
+            prometheus(lambda p: impact.measure(p, start, self.onsets[0], end)),
+            # Every name there is, for a query that turns out to be wrong.
+            prometheus(lambda p: p.get("/api/v1/series", **ALL_SERIES)),
+            loki(lambda p: read_logs(p, start, end)),
+            loki(lambda p: read_events(p, start, end, names)),
+        ]
+        if jaeger is not None and not any(until >= end for _, until in jaeger.reads):
+            questions.append(lambda: jaeger.read(self.last_traces(), end))
+        for question in questions:
+            with suppress(Exception):
+                question()
+
+    def with_store(self, name: str, ask: Callable[[HttpClient], object]) -> None:
+        with self.doors.store(name) as client:
+            ask(client)
+
+    def facts(self, reason: Reason) -> Facts:
+        return Facts(
+            split=self.plan.split,
+            seed=self.plan.seed,
+            number=self.plan.number,
+            step=self.step,
+            reason=reason.value,
+            begin=self.begin,
+            end=self.end,
+            onsets=tuple(self.onsets),
+            recovered=self.recovered,
+            read_at=self.read_at,
+            trace_reads=tuple(self.jaeger.reads) if self.jaeger else (),
+            fix=tuple(self.fixes),
+            harmless=tuple(self.harmless),
+        )
+
+    def repeat(self) -> str:
+        """Do the last steps again, on answers that were kept."""
+        if not self.onsets:
+            raise LabError("it failed before the problem began, so nothing can be done")
+        self.learn_passwords()
+        jaeger = TraceReader(Reopened(self.doors, "jaeger"))
+        self.say("Read what was recorded")
+        for begin, end in self.reads:
+            jaeger.read(begin, end)
+        return self.finish(jaeger)
 
     # Before
 
@@ -279,7 +395,7 @@ class Recording:
                 self.onsets.append(now)
             made = self.stage.do(step.operation)
             if step.operation in self.plan.harmless:
-                self.harmless += made
+                self.harmless += [change.id for change in made]
             elif step.at >= self.plan.onsets[0]:
                 self.last_change = self.clock()
 
@@ -357,7 +473,7 @@ class Recording:
         with self.doors.store("prometheus") as prometheus:
             tables = Tables(
                 metrics=read_metrics(prometheus, start, end),
-                recovery=read_metrics(prometheus, end + 1, self.clock()),
+                recovery=read_metrics(prometheus, end + 1, self.read_at),
                 k8s=read_states(prometheus, start, end, names),
             )
         with self.doors.store("loki") as loki:
@@ -388,17 +504,17 @@ class Recording:
             ),
             paths=tuple(dict.fromkeys(path for c in causes for path in c.paths)),
             accepted_actions=tuple(unique(a for c in causes for a in c.accepted)),
-            decoy_change_ids=tuple(change.id for change in self.harmless),
+            decoy_change_ids=tuple(self.harmless),
             impact=measured,
             seed=self.plan.seed,
         )
 
-    def check(self, folder: Path, fix: Sequence[str]) -> None:
+    def check(self, folder: Path) -> None:
         problems = check_bundle(
             folder,
             words=revealing_words,
-            passwords=self.doors.passwords(),
-            hidden_changes=fix,
+            passwords=self.secrets,
+            hidden_changes=self.fixes,
             must_run=list(BASELINES.values()),
         )
         if problems:
@@ -467,18 +583,70 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def record(recording: Recording) -> Outcome:
+class Nobody:
+    """There is nothing to do on the lab in a repetition."""
+
+    def prepare(self, plan: Plan) -> None: ...
+    def rely_on_cache(self) -> None: ...
+    def do(self, operation: Operation) -> list[Change]:
+        raise LabError(f"no lab for {type(operation).__name__}")
+
+    def close(self) -> None: ...
+
+
+def replay(path: Path, out: Path) -> Outcome:
+    """Repeat the export and the checks of a recording that failed."""
+    with Saved.read(path) as saved:
+        return repeat(saved, out)
+
+
+def repeat(saved: Saved, out: Path) -> Outcome:
+    facts = saved.facts
+    if facts.split not in OPEN:
+        raise RawError("only the sample and the pilot can be repeated")
+    print(f"On the cluster it was rejected at '{facts.step}': {facts.reason}.")
+    if facts.left_out:
+        print(f"{facts.left_out} answers were left out, because of the size.")
+    again = Recording(
+        make_plan(facts.split, facts.seed, facts.number), Nobody(), saved, out,
+        clock=lambda: facts.read_at, begin=facts.begin, end=facts.end,
+        onsets=list(facts.onsets), harmless=list(facts.harmless),
+        fixes=list(facts.fix), recovered=facts.recovered, read_at=facts.read_at,
+        reads=facts.trace_reads,
+    )  # fmt: skip
+    return record(again, again.repeat)
+
+
+def main_replay(path: Path, out: Path) -> None:
+    """It succeeds only if the incident is accepted and every answer was there."""
+    try:
+        with Saved.read(path) as saved:
+            outcome = repeat(saved, out)
+            unasked = list(dict.fromkeys(saved.unasked))
+    except RawError as error:
+        sys.exit(f"incident: {error}")
+    if unasked:
+        print("Nobody asked this on the cluster, so its answer counts as empty:")
+        for question in unasked:
+            print(f"  {unquote_plus(question)}")
+    sys.exit(0 if outcome.accepted and not unasked else 1)
+
+
+def record(recording: Recording, run: Callable[[], str] | None = None) -> Outcome:
     """Run it, and always return what became of it."""
     plan, begin = recording.plan, time.monotonic()
     incident_id: str | None = None
     reason: Reason | None = None
     detail = ""
     try:
-        incident_id = recording.run()
-    except Rejected as rejected:
-        reason, detail = rejected.reason, rejected.detail
-    except Exception:  # noqa: BLE001  (a crash is an outcome too)
-        reason, detail = Reason.CRASHED, traceback.format_exc()
+        try:
+            incident_id = (run or recording.run)()
+        except Rejected as rejected:
+            reason, detail = rejected.reason, rejected.detail
+        except Exception:  # noqa: BLE001  (a crash is an outcome too)
+            reason, detail = Reason.CRASHED, traceback.format_exc()
+        if reason is not None:
+            recording.keep_raw(reason)
     finally:
         with suppressed():
             recording.stage.close()
@@ -548,7 +716,12 @@ def main() -> None:
             command.add_argument("--number", type=int, required=True)
         else:
             command.add_argument("--numbers", required=True)
+    again = commands.add_parser("replay")
+    again.add_argument("--raw", type=Path, required=True)
+    again.add_argument("--out", type=Path, required=True)
     arguments = parser.parse_args()
+    if arguments.command == "replay":
+        main_replay(arguments.raw, arguments.out)
     allowed(arguments.split)
     match arguments.command:
         case "plan":
