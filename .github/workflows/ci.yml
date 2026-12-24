@@ -35,7 +35,7 @@ jobs:
   image:
     name: image
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read # to check out the code
     steps:
@@ -43,14 +43,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the image
+      - name: Build the images
         run: |
-          docker build --file apps/api/Dockerfile \
-            --build-arg "GIT_COMMIT=$GITHUB_SHA" --tag nightshift-api:ci .
-      - name: Run it as production does
-        run: scripts/check_image.sh nightshift-api:ci "$GITHUB_SHA"
-      - name: Scan it for known vulnerabilities
-        run: scripts/scan_image.sh nightshift-api:ci
+          for service in api worker; do
+            docker build --file "apps/$service/Dockerfile" \
+              --build-arg "GIT_COMMIT=$GITHUB_SHA" --tag "nightshift-$service:ci" .
+          done
+      - name: Run each one as production does
+        run: |
+          for service in api worker; do
+            scripts/check_image.sh "$service" "nightshift-$service:ci" "$GITHUB_SHA"
+          done
+      - name: Scan them for known vulnerabilities
+        run: |
+          for service in api worker; do
+            scripts/scan_image.sh "nightshift-$service:ci"
+          done
 
   scan:
     name: scan

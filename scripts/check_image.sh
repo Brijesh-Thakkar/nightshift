@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Start the API image as strictly as production does, and check it (SEC-21).
-# Usage: check_image.sh IMAGE COMMIT
+# Start an image as strictly as production does, and check it (SEC-21).
+# Usage: check_image.sh api|worker IMAGE COMMIT
 # Every setting below is fake. The image is never given a real one.
 set -euo pipefail
 
@@ -9,9 +9,31 @@ fail() {
   exit 1
 }
 
-[ $# -eq 2 ] || fail "usage: check_image.sh IMAGE COMMIT"
-image="$1"
-commit="$2"
+[ $# -eq 3 ] || fail "usage: check_image.sh api|worker IMAGE COMMIT"
+service="$1"
+image="$2"
+commit="$3"
+database='postgresql://fake:fake@db.example.invalid/fake?sslmode=verify-full&sslrootcert=system'
+case "$service" in
+  api)
+    memory=512m
+    settings=(
+      --env=NIGHTSHIFT_API_ENVIRONMENT=production
+      --env="NIGHTSHIFT_API_DATABASE_URL=$database"
+      --env="NIGHTSHIFT_API_EDGE_HMAC_KEY=$(printf 'ab%.0s' {1..32})"
+    )
+    ;;
+  worker)
+    memory=1g
+    settings=(
+      --env=NIGHTSHIFT_WORKER_ENVIRONMENT=production
+      --env="NIGHTSHIFT_WORKER_DATABASE_URL=$database"
+      --env=NIGHTSHIFT_WORKER_TASK_AUDIENCE=https://worker.example.invalid
+      --env=NIGHTSHIFT_WORKER_TASK_ACCOUNT=tasks-invoker@fake.example.invalid
+    )
+    ;;
+  *) fail "the service must be api or worker" ;;
+esac
 [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || fail "the commit must be 7 to 40 hex characters"
 
 max_bytes="${CHECK_IMAGE_MAX_BYTES:-200000000}"
@@ -39,35 +61,40 @@ container="$(docker run --detach \
   --read-only \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
-  --memory=512m \
+  --memory="$memory" \
   --publish=127.0.0.1::8080 \
   --env=PORT=8080 \
-  --env=NIGHTSHIFT_API_ENVIRONMENT=production \
-  --env='NIGHTSHIFT_API_DATABASE_URL=postgresql://fake:fake@db.example.invalid/fake?sslmode=verify-full&sslrootcert=system' \
-  --env="NIGHTSHIFT_API_EDGE_HMAC_KEY=$(printf 'ab%.0s' {1..32})" \
+  "${settings[@]}" \
   "$image")"
 address="$(docker port "$container" 8080/tcp)"
 
-# status_of PATH: print the HTTP status, or 000 if nothing answers
+# status_of PATH [CURL OPTION...]: print the HTTP status, or 000 if nothing answers
 status_of() {
+  local path="$1"
+  shift
   curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' \
-    "http://$address$1" || true
+    "$@" "http://$address$path" || true
 }
 
-# expect PATH STATUS
+# expect PATH STATUS [CURL OPTION...]
 expect() {
   local found
-  found="$(status_of "$1")"
+  found="$(status_of "$1" "${@:3}")"
   [ "$found" = "$2" ] || fail "$1 answered $found instead of $2"
 }
 
 for ((i = 0; i < tries; i++)); do
-  [ "$(status_of /healthz)" = 000 ] || break
+  [ "$(status_of /health)" = 000 ] || break
   sleep "$wait_s"
 done
-expect /healthz 200
 expect /health 200
-expect /api/v1/status 401
+# Neither service does anything for a caller who can't prove who they are.
+if [ "$service" = api ]; then
+  expect /healthz 200
+  expect /api/v1/status 401
+else
+  expect /internal/tasks/run 401 --request POST
+fi
 
 [ "$(docker exec "$container" id -u)" != 0 ] || fail "the process runs as root"
 # The single quotes are meant: the shell inside the container reads the variable.
