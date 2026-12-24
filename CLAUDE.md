@@ -29,6 +29,7 @@ nightshift/
     telemetry/     backends, tools, sanitizer
     agent/         loop, ledger, verifier, LLM gateway, prompts/
     evals/         scoring, baselines, statistics, red team
+    runs/          what the API and the worker share about a run
   lab/
     services/      the seven services and the payment provider stub
     deploy/        manifests
@@ -39,7 +40,7 @@ nightshift/
   .github/workflows/
 ```
 
-Addition to the PRD tree: `tests/` holds repository-wide checks.
+Additions to the PRD tree: `tests/` holds repository-wide checks, and `packages/runs` what both services share (ADR 0012).
 
 Each directory's `README.md` states what it may depend on. `packages/agent` must not import `apps/executor` or `lab/faults`.
 
@@ -63,12 +64,15 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make workflows`: check the GitHub workflows with actionlint and zizmor
 - `make vulns`: check `uv.lock` and `package-lock.json` for known vulnerabilities. It needs `api.osv.dev` and `registry.npmjs.org`. Trust the exit code, not the printed count.
 - `make scan`: run secrets, workflows and vulns
-- `make dev`: run the whole site on `127.0.0.1:8787`, with the API on `127.0.0.1:8000` and a throwaway Postgres. Ctrl+C stops everything and deletes the data.
+- `make dev`: run the whole site on `127.0.0.1:8787`, with the API on port 8000, the agent worker on 8001, a stand-in for Turnstile on 8002 and a throwaway Postgres. A visitor can run a made-up incident, which a script answers in place of a model. Ctrl+C stops everything and deletes the data.
 - `make dev-api`: run only the API and Postgres. Nothing signs requests to it, so only `/healthz` and `/health` answer.
 - `make schemas`: regenerate `packages/core/schemas` after changing a schema
 - `make eval-baselines`: run B1 and B2 on `bundles/dev`, or on validation with `SPLIT=validation`. It stops with an error while no incidents are recorded.
-- `make eval-agent`: run NightShift, its two ablations, B3 and B4 on `bundles/dev`. It calls a paid API, so only the user runs it. `MAX_USD=1` limits the whole command, and `SEEDS`, `SYSTEM`, `SPLIT` and `SESSION` are optional. It stops with an error without a key in the environment or without incidents.
+- `make eval-agent`: run NightShift, its two ablations, B3 and B4 on `bundles/dev`. It calls a real API, so only the user runs it. On Gemini's free tier it costs nothing, but it uses up the requests of the public demo. `RPM` and `TPM` are the provider's limits per minute, `MAX_USD=1` limits the whole command at list prices, and `SEEDS`, `SYSTEM`, `SPLIT` and `SESSION` are optional. It stops with an error without a key in the environment or without incidents.
 - `make eval-report`: print the report of all files in `results/runs`. It stops with an error while there are none.
+- `make benchmarks`: rebuild the numbers of the public API from `results/runs`. Run it after adding a results file.
+- `make release-files RELEASE=bundles-1`: copy the chosen incidents into `dist/` for a GitHub release and pin their hashes. It uploads nothing, and stops with an error while no incident is chosen.
+- `make export-run SITE=https://... RUN_ID=run_...`: save a finished run of the public site as files that the page plays without a backend
 - `make shop`: run the lab's shop: eight processes, a throwaway Postgres and a Redis stand-in. The gateway is on `127.0.0.1:8100` and the others on the next seven ports. Ctrl+C stops everything and deletes the data.
 - `make lab-rules`: regenerate the alert rules after changing `lab/deploy/objectives.yaml`
 - `make lab-traffic`: regenerate the load's catalogue and print how long the stock lasts
@@ -86,6 +90,8 @@ These need Docker, so never run them in the sandbox. The lab workflow runs them 
 These touch production. Never run them, and never run `gcloud`, or `tofu plan` or `tofu apply` against real state. The user does that by hand with `docs/runbooks/`.
 
 - `make prod-db`, `make prod-migrate` and `make prod-edge-key`: set up the database, migrate it, and store a new signing key
+- `make prod-llm-key` and `make prod-incidents`: store the LLM key, and load the chosen incidents with their answers
+- `make prod-llm-off` and `make prod-llm-on`: stop all calls to a model within 10 seconds, or allow them
 - `make deploy`: only the deploy workflow runs this
 
 The other commands use only the tools in `.tools`, `.venv` and `node_modules`. Only `make bootstrap` and `make setup` install those.
