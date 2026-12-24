@@ -48,8 +48,10 @@ function start(
   body: BodyInit = JSON.stringify(BODY),
   headers: Record<string, string> = {},
   settings: Env = env,
+  country: string | undefined = "IN",
 ): Promise<Response> {
   const request = new Request(`${SITE}/api/v1/runs`, {
+    cf: { country } as CfProperties,
     method: "POST",
     body,
     headers: {
@@ -185,6 +187,7 @@ test.each([
 
 test("needs the visitor's address from Cloudflare", async () => {
   const request = new Request(`${SITE}/api/v1/runs`, {
+    cf: { country: "IN" } as CfProperties,
     method: "POST",
     body: JSON.stringify(BODY),
     headers: {
@@ -211,4 +214,18 @@ test("never logs the token or the address", async () => {
   await start();
   expect(logged).toHaveLength(1);
   expect(logged.join()).not.toMatch(/the-token|198\.51\.100\.7/);
+});
+
+test.each(["DE", "FR", "GP", "IS", "NO", "CH", "GB", "T1", "XX", ""])(
+  "starts nothing from %s on the free tier",
+  async (country) => {
+    const response = await start(undefined, {}, env, country);
+    await expectRefusal(response, 403, "region_unavailable");
+    expect(upstream).not.toHaveBeenCalled();
+  },
+);
+
+test("a paid key works everywhere", async () => {
+  const paid = { ...env, LLM_FREE_TIER: "no" };
+  expect((await start(undefined, {}, paid, "DE")).status).toBe(202);
 });

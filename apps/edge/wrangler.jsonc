@@ -20,6 +20,8 @@
   "vars": {
     "API_ORIGIN": "https://api-773033528822.us-east1.run.app",
     "TURNSTILE_ORIGIN": "https://challenges.cloudflare.com",
+    // Set it to "no" only with a paid LLM key. src/region.ts says what it changes.
+    "LLM_FREE_TIER": "yes",
   },
   // Never write the value here. Local values go in .dev.vars, which git ignores.
   "secrets": { "required": ["EDGE_HMAC_KEY", "TURNSTILE_SECRET_KEY"] },

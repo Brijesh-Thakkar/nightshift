@@ -4,6 +4,7 @@
 // hash to accept each token once, because Turnstile notices a second use too late.
 
 import { UpstreamError } from "./proxy";
+import { mayStart } from "./region";
 import { checkChallenge } from "./turnstile";
 
 const MAX_BODY_BYTES = 4096;
@@ -19,7 +20,8 @@ export interface Start {
   challenge_sha256: string;
 }
 
-type Refusal = "invalid_request" | "forbidden" | "challenge_failed";
+type Refusal =
+  "invalid_request" | "forbidden" | "challenge_failed" | "region_unavailable";
 
 export async function readStart(
   request: Request,
@@ -30,6 +32,9 @@ export async function readStart(
   // Another site could make a visitor's browser use up their runs.
   if (request.headers.get("Origin") !== site.origin) {
     return "forbidden";
+  }
+  if (!mayStart(request.cf?.country, env.LLM_FREE_TIER)) {
+    return "region_unavailable";
   }
   const key = (request.headers.get("Idempotency-Key") ?? "").toLowerCase();
   const type = request.headers.get("Content-Type") ?? "";
