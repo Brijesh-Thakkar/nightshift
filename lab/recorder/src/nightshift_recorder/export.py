@@ -32,7 +32,7 @@ OUTSIDER = ComponentId.PAYMENT_PROVIDER.value
 FIRST_SERVICES = ("gateway", "checkout", "inventory", "notifier")
 # What the Collector and Loki add to each line, and what has a column of its own.
 NOT_FIELDS = {
-    "detected_level", "event", "flags", "observed_timestamp",
+    "detected_level", "event", "flags", "k8s_pod_name", "observed_timestamp",
     "scope_name",
     "service_instance_id", "service_name", "service_namespace", "service_version",
     "severity_number", "severity_text", "span_id", "telemetry_sdk_language",

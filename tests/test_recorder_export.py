@@ -5,9 +5,11 @@ the lab pins.
 """
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -31,6 +33,8 @@ from nightshift_recorder.export import (
 from nightshift_recorder.metrics import METRICS
 from nightshift_telemetry.schema import SCHEMA, Section
 
+MANIFESTS = Path(__file__).resolve().parent.parent / "lab" / "deploy" / "manifests"
+ATTRIBUTES = re.compile(r"name: OTEL_RESOURCE_ATTRIBUTES\n\s+value: (\S+)")
 START = 1_766_570_000.0
 END = START + 60
 
@@ -142,6 +146,19 @@ def test_a_log_line_keeps_its_fields_and_loses_secrets() -> None:
     assert row["template_id"] == "request_handled" and row["severity"] == "info"
     assert row["fields"] == {"status": "200", "user_agent": "[REDACTED]"}
     assert row["trace_id"] == "ab" * 16
+
+
+def test_what_the_cluster_adds_to_a_log_line_is_no_field() -> None:
+    """Every attribute that a manifest gives to a service comes back with its lines."""
+    given = set()
+    for path in MANIFESTS.rglob("*.yaml"):
+        for value in ATTRIBUTES.findall(path.read_text(encoding="utf-8")):
+            given |= {pair.partition("=")[0] for pair in value.split(",")}
+    assert "k8s.pod.name" in given
+    added = {name.replace(".", "_"): "cart-6b895f4d96-xqfk8" for name in given}
+    rows = read_logs(Store(lambda *_: streams((START, line(**added)))), START, END)
+    check_names(Tables(logs=rows))
+    assert rows[0]["fields"] == {"status": "200"}
 
 
 def test_every_unknown_name_is_reported_at_once() -> None:
