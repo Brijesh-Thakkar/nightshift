@@ -21,7 +21,7 @@ RIGHTS = {
         "alembic_version": {"SELECT"},
         "budget_ledger": {
             "SELECT",
-            "INSERT(day,reserved_nano,run_id)",
+            "INSERT(day,reserved_nano,reserved_requests,run_id)",
             "UPDATE(spent_nano)",
         },
         "diagnoses": {"SELECT"},
@@ -29,6 +29,7 @@ RIGHTS = {
         "idempotency_keys": {"SELECT", "INSERT"},
         "incidents": {"SELECT"},
         "llm_switch": {"SELECT"},
+        "llm_requests": {"SELECT"},
         "rate_limits": {"SELECT", "INSERT"},
         "run_events": {"SELECT"},
         "runs": {
@@ -41,10 +42,11 @@ RIGHTS = {
         "visitor_salts": {"SELECT", "INSERT"},
     },
     "nightshift_worker": {
-        "budget_ledger": {"SELECT(run_id)", "UPDATE(spent_nano)"},
+        "budget_ledger": {"SELECT(reserved_requests,run_id)", "UPDATE(spent_nano)"},
         "diagnoses": {"SELECT", "INSERT"},
         "incidents": {"SELECT"},
         "llm_switch": {"SELECT"},
+        "llm_requests": {"SELECT", "INSERT(at,input_tokens,run_id)"},
         "run_events": {"SELECT", "INSERT"},
         "run_steps": {"SELECT", "INSERT"},
         "runs": {
@@ -129,6 +131,9 @@ def test_nobody_else_may_call_our_functions(
         "UPDATE run_events SET event = ''",
         "DELETE FROM run_events",
         "UPDATE diagnoses SET result = ''",
+        "UPDATE budget_ledger SET reserved_requests = 1",
+        "DELETE FROM llm_requests",
+        "UPDATE llm_requests SET at = now()",
         "SELECT delete_expired()",
         "CREATE TABLE extra (id integer)",
         "CREATE TEMPORARY TABLE extra (id integer)",
@@ -180,6 +185,8 @@ def test_later_tables_start_closed(
         "INSERT INTO runs (id, incident_id, state) VALUES ('x', 'y', 'completed')",
         "DELETE FROM runs",
         "DELETE FROM rate_limits",
+        "DELETE FROM llm_requests",
+        "INSERT INTO llm_requests (run_id, at, input_tokens) VALUES ('x', now(), 1)",
         "UPDATE rate_limits SET created_at = now()",
         "UPDATE settings SET value = 'true'",
     ],
