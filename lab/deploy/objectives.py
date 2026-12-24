@@ -17,6 +17,8 @@ OUTPUT = FOLDER / "manifests" / "telemetry" / "config" / "rules.yaml"
 
 REQUESTS = "http_server_requests_total"
 DURATION = "http_server_request_duration_seconds"
+ORDERS = 'orders_total{service_name="checkout",result="placed"}'
+DELIVERY = "messaging_delivery_duration_seconds_bucket"
 # The window for the current value, which the recorder and `make lab-status` show.
 CURRENT_WINDOW = "1m"
 
@@ -35,18 +37,21 @@ class Objective(Strict):
     alert: AlertName
     summary: Annotated[str, StringConstraints(min_length=1, max_length=200)]
     service: Name
-    kind: Literal["success", "latency"]
+    kind: Literal["success", "latency", "delivery"]
     target: Annotated[float, Field(gt=0)]
     percentile: Annotated[float, Field(gt=0, lt=100)] | None = None
+    within_s: Annotated[int, Field(gt=0)] | None = None
     method: Literal["GET", "POST", "PUT", "DELETE"] | None = None
     route: Route | None = None
 
     @model_validator(mode="after")
     def check_kind(self) -> Self:
-        if self.kind == "success" and self.target >= 100:
+        if self.kind != "latency" and self.target >= 100:
             raise ValueError("a success target is a percentage below 100")
         if (self.kind == "latency") != (self.percentile is not None):
             raise ValueError("a latency objective, and no other, has a percentile")
+        if (self.kind == "delivery") != (self.within_s is not None):
+            raise ValueError("a delivery objective, and no other, has a time limit")
         return self
 
     @property
@@ -69,6 +74,18 @@ class Objective(Strict):
             total = self.requests(REQUESTS, window)
             # Without any failure there is no such series, and nothing to divide.
             return f"(sum({bad}) or vector(0)) / sum({total})"
+        if self.kind == "delivery":
+            # Counting late ones is not enough: while the notifier is stuck, there are
+            # none. The number is only nearly right for a moment when it catches up.
+            on_time = (
+                f'{DELIVERY}{{service_name="{self.service}",'
+                f'le=~"{self.within_s}(\\\\.0)?"}}'
+            )
+            share = (
+                f"(sum(rate({on_time}[{window}])) or vector(0))"
+                f" / sum(rate({ORDERS}[{window}]))"
+            )
+            return f"clamp_min(1 - {share}, 0)"
         fast = self.requests(f"{DURATION}_bucket", window, f'le="{self.target / 1000}"')
         total = self.requests(f"{DURATION}_count", window)
         return f"1 - sum({fast}) / sum({total})"

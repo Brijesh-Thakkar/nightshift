@@ -1,8 +1,9 @@
 # The shop's service-level objectives (LAB-06). `make lab-rules` turns this file into the
 # Prometheus rules in manifests/telemetry/config/rules.yaml.
 #
-# Both are measured at the gateway, because that is what a customer sees. An answer such
-# as "payment declined" or "out of stock" is correct, so only 5xx answers count as failed.
+# The first two are measured at the gateway, because that is what a customer sees. An
+# answer such as "payment declined" or "out of stock" is correct, so only 5xx answers
+# count as failed. The third isn't in the PRD: docs/adr/0011-incidents.md explains it.
 objectives:
   - id: checkout_success
     alert: CheckoutSuccessLow
@@ -19,6 +20,13 @@ objectives:
     kind: latency
     target: 500 # ms for 95% of all requests
     percentile: 95
+  - id: order_notification
+    alert: NotificationsLate
+    summary: Customers don't hear about their orders in time.
+    service: notifier
+    kind: delivery
+    target: 99 # percent of placed orders
+    within_s: 30
 
 # The burn rate says how many times faster than allowed the error budget is used up. An
 # alert needs it over both windows: the long one ignores blips, and the short one ends the

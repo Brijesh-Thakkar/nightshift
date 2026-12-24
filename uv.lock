@@ -1136,12 +1136,14 @@ name = "nightshift-recorder"
 version = "0.0.0"
 source = { editable = "lab/recorder" }
 dependencies = [
+    { name = "duckdb" },
     { name = "nightshift-core" },
     { name = "nightshift-telemetry" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "duckdb", specifier = ">=2.0.1" },
     { name = "nightshift-core", editable = "packages/core" },
     { name = "nightshift-telemetry", editable = "packages/telemetry" },
 ]

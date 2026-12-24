@@ -88,6 +88,7 @@
     },
     "Impact": {
       "additionalProperties": false,
+      "description": "The worst that held for a whole minute (LAB-12).",
       "properties": {
         "success_drop_points": {
           "maximum": 100,
@@ -98,6 +99,13 @@
         "p95_ratio": {
           "minimum": 0,
           "title": "P95 Ratio",
+          "type": "number"
+        },
+        "notification_drop_points": {
+          "default": 0,
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Notification Drop Points",
           "type": "number"
         }
       },

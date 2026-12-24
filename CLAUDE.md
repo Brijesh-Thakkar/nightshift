@@ -77,6 +77,8 @@ Only commands that work today are listed. Add a command when it starts working.
 - `make lab-rules`: regenerate the alert rules after changing `lab/deploy/objectives.yaml`
 - `make lab-traffic`: regenerate the load's catalogue and print how long the stock lasts
 - `make log-templates`: regenerate `lab/services/log_templates.json` and the sanitizer's copy after changing a log call in the shop
+- `make lab-plan SPLIT=dev SEED=1 COUNT=3`: list the numbers that the record workflow would run. This one needs no Docker.
+- `make lab-replay RAW=bundles/raw/123-0.zip`: repeat the export and the checks of a sample or pilot recording that failed, on the raw answers of the stores. This one needs no Docker.
 - `make openapi`: regenerate `apps/api/openapi.json` and the page's types after changing a route or schema
 
 These need Docker, so never run them in the sandbox. The lab workflow runs them in CI. On a laptop they are untested.
@@ -86,6 +88,7 @@ These need Docker, so never run them in the sandbox. The lab workflow runs them 
 - `make lab-smoke`: check the running lab. `make lab-diagnose` prints events and logs of unhealthy pods.
 - `make lab-change ARGS="..."`: change the running shop and record it. Without `ARGS` it shows the change log.
 - `make lab-rules-test`: test the alerts with the pinned Prometheus image
+- `make lab-record SPLIT=pilot SEED=1 NUMBER=0`: record one incident on the running lab into `recorded/`. `make lab-report` counts the rejected ones.
 
 These touch production. Never run them, and never run `gcloud`, or `tofu plan` or `tofu apply` against real state. The user does that by hand with `docs/runbooks/`.
 
@@ -93,6 +96,10 @@ These touch production. Never run them, and never run `gcloud`, or `tofu plan` o
 - `make prod-llm-key` and `make prod-incidents`: store the LLM key, and load the chosen incidents with their answers
 - `make prod-llm-off` and `make prod-llm-on`: stop all calls to a model within 10 seconds, or allow them
 - `make deploy`: only the deploy workflow runs this
+
+This one needs `gh`, so only the user runs it:
+
+- `make bundles-get RUN_ID=...`: download the incidents of a run of the record workflow into `bundles/`, and check every hash
 
 The other commands use only the tools in `.tools`, `.venv` and `node_modules`. Only `make bootstrap` and `make setup` install those.
 

@@ -66,6 +66,10 @@ spec:
               value: http://cart:8080
             - name: SHOP_CHECKOUT_URL
               value: http://checkout:8080
+            - name: SHOP_MAX_BODY_BYTES
+              value: "16384"
+            - name: SHOP_CHECKOUT_TIMEOUT_S
+              value: "10"
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: 500m, memory: 192Mi}
@@ -162,6 +166,14 @@ spec:
                 secretKeyRef: {name: catalog-database, key: url}
             - name: SHOP_REDIS_URL
               value: redis://redis:6379/0
+            - name: SHOP_CACHE_TTL_S
+              value: "60"
+            - name: SHOP_CACHE_JITTER
+              value: "0.2"
+            - name: SHOP_POOL_SIZE
+              value: "4"
+            - name: SHOP_POOL_TIMEOUT_S
+              value: "1"
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: 500m, memory: 192Mi}
@@ -255,6 +267,8 @@ spec:
               value: service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME)
             - name: SHOP_REDIS_URL
               value: redis://redis:6379/0
+            - name: SHOP_CART_TTL_S
+              value: "86400"
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: 500m, memory: 192Mi}
@@ -357,6 +371,14 @@ spec:
               value: http://inventory:8080
             - name: SHOP_PAYMENT_URL
               value: http://payment:8080
+            - name: SHOP_PAYMENT_TIMEOUT_S
+              value: "4"
+            - name: SHOP_RELAY_INTERVAL_S
+              value: "1"
+            - name: SHOP_POOL_SIZE
+              value: "4"
+            - name: SHOP_POOL_TIMEOUT_S
+              value: "1"
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: 500m, memory: 192Mi}
@@ -451,6 +473,12 @@ spec:
             - name: SHOP_DATABASE_URL
               valueFrom:
                 secretKeyRef: {name: inventory-database, key: url}
+            - name: SHOP_EXPIRY_INTERVAL_S
+              value: "30"
+            - name: SHOP_POOL_SIZE
+              value: "4"
+            - name: SHOP_POOL_TIMEOUT_S
+              value: "1"
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: 500m, memory: 192Mi}
@@ -546,6 +574,8 @@ spec:
               value: redis://redis:6379/0
             - name: SHOP_PROVIDER_URL
               value: http://payment-provider:8080
+            - name: SHOP_PROVIDER_TIMEOUT_S
+              value: "3"
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: 500m, memory: 192Mi}

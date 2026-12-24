@@ -230,6 +230,40 @@ lab-rules-test:
 lab-traffic: require-uv
 	$(RUN) python lab/deploy/traffic.py
 
+# Recording incidents. The record workflow sets these from its inputs, and they reach the
+# shell only as environment variables, so that no text of a visitor becomes a command.
+RECORD := PYTHONPATH=scripts:lab/deploy:lab/faults $(RUN) python lab/faults/incident.py
+SEED ?= 1
+COUNT ?= 0
+NUMBERS ?=
+NUMBER ?= 0
+export SPLIT SEED COUNT NUMBERS NUMBER
+.PHONY: lab-plan
+lab-plan: require-uv
+	@$(RECORD) plan --split "$$SPLIT" --seed "$$SEED" --count "$$COUNT" --numbers "$$NUMBERS"
+
+.PHONY: lab-record
+lab-record: require-uv
+	@$(RECORD) record --split "$$SPLIT" --seed "$$SEED" --number "$$NUMBER" --out recorded
+
+.PHONY: lab-report
+lab-report: require-uv
+	@$(RECORD) report --split "$$SPLIT" --seed "$$SEED" --numbers "$$NUMBERS" --out recorded
+
+# Repeat the export and the checks of a trial recording that failed. It needs no cluster.
+RAW ?=
+export RAW
+.PHONY: lab-replay
+lab-replay: require-uv
+	@test -n "$$RAW" || { echo "Give the file: make lab-replay RAW=bundles/raw/123-0.zip" >&2; exit 1; }
+	@$(RECORD) replay --raw "$$RAW" --out recorded/replay
+
+# Download the incidents of one run of the record workflow, and check every hash.
+.PHONY: bundles-get
+bundles-get: require-uv
+	@test -n "$(RUN_ID)" || { echo "Give the run: make bundles-get RUN_ID=123" >&2; exit 1; }
+	@$(RUN) python scripts/bundles_get.py "$(RUN_ID)"
+
 # Only the deploy workflow can run this. It needs GitHub's sign-in token.
 .PHONY: deploy
 deploy: require-uv

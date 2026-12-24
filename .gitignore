@@ -65,6 +65,8 @@ dist/
 
 # Local incident bundles
 /bundles/
+# What the record workflow writes
+/recorded/
 
 # Personal Claude Code settings
 .claude/settings.local.json
