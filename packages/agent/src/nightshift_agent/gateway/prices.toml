@@ -1,0 +1,44 @@
+# List prices in USD for one million tokens. A model that isn't here can't be started.
+#
+# - cache_write is the price of a prompt token in the worst case, so it is what a
+#   reservation uses. Google charges nothing extra for its automatic cache.
+# - output includes thinking.
+# - prompt_limit is the longest prompt that these prices hold for.
+# - These are list prices, not a bill. Google's free tier charges nothing.
+checked = 2026-12-24
+
+[models.claude-haiku-5-5]
+provider = "anthropic"
+input = "0.10"
+cache_write = "0.125"
+cache_read = "0.01"
+output = "0.50"
+prompt_limit = 100000 # Five times as much above this.
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+
+[models.claude-opus-5-6]
+provider = "anthropic"
+input = "4"
+cache_write = "5"
+cache_read = "0.20"
+output = "20"
+prompt_limit = 1000000
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+
+[models."gemini-3.5-flash-lite"]
+provider = "google"
+input = "0.30"
+cache_write = "0.30"
+cache_read = "0.03"
+output = "2.50"
+prompt_limit = 1000000
+source = "https://aistudio.google.com/docs/pricing"
+
+[models."gemini-3.1-flash-lite"]
+provider = "google"
+input = "0.25"
+cache_write = "0.25"
+cache_read = "0.025"
+output = "1.50"
+prompt_limit = 1000000
+source = "https://aistudio.google.com/docs/pricing"

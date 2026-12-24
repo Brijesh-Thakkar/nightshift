@@ -8,10 +8,11 @@ before the next test run.
 This stops mistakes. It can't stop somebody who changes this code.
 """
 
+import hashlib
 import json
 import shutil
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -53,10 +54,24 @@ def git_state(repo: Path) -> GitState:
     return GitState(_git(repo, "rev-parse", "HEAD").strip(), not status.strip())
 
 
+def code_version(repo: Path) -> str:
+    """Name the committed code of the packages. Committing results doesn't change it."""
+    tree = _git(repo, "ls-tree", "HEAD", "packages").strip()
+    return hashlib.sha256(tree.encode()).hexdigest()
+
+
 def load_allowed(
-    repo: Path, bundles: Path, split: Split, systems: Sequence[str], allow_test: bool
+    repo: Path,
+    bundles: Path,
+    split: Split,
+    systems: Sequence[str],
+    allow_test: bool,
+    check: Callable[[Dataset], None] = lambda _: None,
 ) -> tuple[Dataset, GitState]:
-    """Load a split if the run is allowed. A test run is logged here."""
+    """Load a split if the run is allowed. A test run is logged here.
+
+    `check` can raise an error to stop the run. It is called before anything is logged.
+    """
     if split is Split.TEST and not allow_test:
         raise ProtectionError(f"the test split needs {FLAG}")
     state = git_state(repo)
@@ -66,6 +81,7 @@ def load_allowed(
         used = {label.incident_id for label in dataset.labels}
         if locked and used & set(locked.incident_ids):
             raise ProtectionError(f"{split.value} has incidents of the test set")
+        check(dataset)
         return dataset, state
     if not state.clean:
         raise ProtectionError("a test run needs a clean git tree. Commit first")
@@ -74,6 +90,7 @@ def load_allowed(
     dataset = load_split(bundles, split)
     if _describe(dataset) != locked:
         raise ProtectionError(f"the test labels don't match the hash in {TEST_SET}")
+    check(dataset)
     with (repo / LOG).open("a", encoding="utf-8") as log:
         for system in systems:
             entry = {

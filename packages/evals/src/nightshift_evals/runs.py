@@ -5,6 +5,8 @@ from typing import Annotated
 
 from pydantic import Field, ValidationError
 
+from nightshift_agent.gateway.gateway import CallRecord
+from nightshift_agent.steps import SecondRead, Verification
 from nightshift_core.diagnosis import Diagnosis
 from nightshift_core.model import IncidentId, StrictModel
 
@@ -42,6 +44,16 @@ class Usage(StrictModel):
     turns: _Count
 
 
+class AgentDetails(StrictModel):
+    """What only a system with an LLM has: its checks, and every call it made."""
+
+    detail: Annotated[str, Field(max_length=1000)]
+    verification: Verification
+    reasons: tuple[str, ...]
+    second_read: SecondRead
+    calls: tuple[CallRecord, ...]
+
+
 class Run(StrictModel):
     """`raw_output` is the system's own text. The diagnosis is always read from it."""
 
@@ -50,6 +62,7 @@ class Run(StrictModel):
     stop: Stop
     raw_output: Annotated[str, Field(max_length=200_000)] | None
     usage: Usage
+    agent: AgentDetails | None = None
 
     def read(self) -> tuple[Outcome, Diagnosis | None]:
         if self.stop is not Stop.ANSWERED:

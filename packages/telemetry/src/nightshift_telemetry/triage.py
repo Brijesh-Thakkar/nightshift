@@ -5,6 +5,7 @@ RobustScorer from BARO (https://arxiv.org/abs/2405.09330). The ranking always bl
 something, also when nothing is wrong, and its label says so.
 """
 
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -38,6 +39,43 @@ class Triage(StrictModel):
     )
     ranking: tuple[RankedComponent, ...]
     series_not_scored: int
+
+
+class Signal(StrEnum):
+    """How a component showed that something was wrong."""
+
+    METRIC = "metric"
+    SLOW_CALLS = "slow_calls"
+    FAILED_CALLS = "failed_calls"
+    ERROR_LOGS = "error_logs"
+    POD_STATE = "pod_state"
+    SILENCE = "silence"
+
+
+class Abnormal(StrictModel):
+    """`since` is in seconds since 1970."""
+
+    component: ComponentId
+    signal: Signal
+    since: float
+
+
+class Observed(StrictModel):
+    """What was measured, for code that checks a claim. signals.py computes it."""
+
+    alert_service: ComponentId
+    fired_at: float
+    start: float
+    end: float
+    onset: float
+    interval: Annotated[float, Field(gt=0)]
+    edges: tuple[GraphEdge, ...]
+    abnormal: tuple[Abnormal, ...]
+
+    def since(self, component: ComponentId) -> float | None:
+        """Return when a component's first signal began, or None if it had none."""
+        times = [item.since for item in self.abnormal if item.component is component]
+        return min(times, default=None)
 
 
 def triage(telemetry: SafeTelemetry) -> Triage:
