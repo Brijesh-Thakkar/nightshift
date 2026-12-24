@@ -7,8 +7,9 @@ worker nor a script can make the API return anything of another shape.
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import AfterValidator, Field, WithJsonSchema
 
+from nightshift_api.visitors import normal_address
 from nightshift_core.actions import Action
 from nightshift_core.alert import Alert
 from nightshift_core.components import ComponentId
@@ -16,6 +17,26 @@ from nightshift_core.diagnosis import Diagnosis, FaultCategory
 from nightshift_core.model import IncidentId, Sha256, StrictModel, Text, UtcTime
 from nightshift_runs.events import Count, ModelName, NumberedEvent, RunId
 from nightshift_runs.states import Reason, RunState
+
+
+def _is_an_address(text: str) -> str:
+    normal_address(text)
+    return text
+
+
+type Address = Annotated[
+    str,
+    Field(max_length=45),
+    AfterValidator(_is_an_address),
+    WithJsonSchema(
+        {
+            "anyOf": [
+                {"type": "string", "format": "ipv4"},
+                {"type": "string", "format": "ipv6"},
+            ]
+        }
+    ),
+]
 
 
 class Difficulty(StrEnum):
@@ -50,7 +71,7 @@ class StartRun(StrictModel):
             pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
         ),
     ]
-    visitor_address: Annotated[str, Field(pattern=r"^[0-9a-fA-F.:]{2,45}$")]
+    visitor_address: Address
     challenge_sha256: Sha256
 
 

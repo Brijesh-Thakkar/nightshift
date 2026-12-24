@@ -25,7 +25,6 @@ from nightshift_api.views import (
     StartedRun,
     StartRun,
 )
-from nightshift_api.visitors import normal_address
 from nightshift_runs import tracing
 from nightshift_runs.logs import current_run_id
 
@@ -117,10 +116,6 @@ async def start_run(
     queue: TaskQueue | None = request.app.state.task_queue
     if queue is None:
         raise refused(Refusal.SWITCHED_OFF)
-    try:
-        normal_address(body.visitor_address)
-    except ValueError:
-        raise RequestValidationError([]) from None
     try:
         async with database.work() as connection:
             started = await run_store.start(
