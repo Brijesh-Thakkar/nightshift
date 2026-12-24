@@ -1,11 +1,15 @@
-"""Prepare the production database, and store the two secrets (SEC-07, SEC-18).
+"""Prepare the production database, and store the four secrets (SEC-07, SEC-18).
 
 A person runs this, because it needs the Neon owner's connection string. It asks for
 that string with hidden input, keeps it in memory only, and never prints it.
 
-    make prod-db         create the roles and the database, migrate, store the API's URL
-    make prod-migrate    migrate only
-    make prod-edge-key   store a new signing key for the edge Worker
+    make prod-db          create the roles and the database, migrate, store both URLs
+    make prod-migrate     migrate only
+    make prod-edge-key    store a new signing key for the edge Worker
+    make prod-llm-key     store the key of the LLM provider
+    make prod-incidents   load the incidents of apps/api/db/showcase.json
+    make prod-llm-off     stop every call to a model, also in a running investigation
+    make prod-llm-on      allow them again
 """
 
 import getpass
@@ -17,9 +21,10 @@ import subprocess
 import sys
 import time
 import warnings
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from types import FrameType
 from typing import NoReturn
@@ -28,15 +33,20 @@ import psycopg
 from api_database import API, run_alembic
 from local_postgres import STOP_SIGNALS, clean_environment, signals_held
 from psycopg import sql
+from showcase import Item, ShowcaseError, load_showcase
 from sqlalchemy import URL
 
 from nightshift_runs.database_url import DatabaseUrlError, parse_database_url
+from nightshift_worker.bundles import read_pins
 
 DATABASE = "nightshift"
 API_ROLE = "nightshift_api"
+WORKER_ROLE = "nightshift_worker"
 MIGRATOR = "nightshift_migrator"
 DATABASE_SECRET = "api-database-url"  # noqa: S105  (a name, not a value)
+WORKER_SECRET = "worker-database-url"  # noqa: S105
 EDGE_SECRET = "edge-hmac-key"  # noqa: S105
+LLM_SECRET = "llm-api-key"  # noqa: S105
 # psycopg's own OpenSSL looks for certificates in a folder that doesn't exist. This is
 # the list of trusted certificates on Debian, Ubuntu and Cloud Shell.
 CERTIFICATES = Path("/etc/ssl/certs/ca-certificates.crt")
@@ -93,17 +103,20 @@ def parse_server(text: str) -> Server:
     return Server(match[0], url.username, str(url.password), url.database)
 
 
-def ask_server() -> Server:
+def ask_hidden(question: str) -> str:
     if not sys.stdin.isatty():
         raise ProdDbError("Run this in a terminal. It asks for a secret")
     with warnings.catch_warnings():
         # getpass only warns when it can't hide what is typed. Stop instead.
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:
-            text = getpass.getpass("Neon owner's direct connection string (hidden): ")
+            return getpass.getpass(f"{question} (hidden): ")
         except getpass.GetPassWarning:
             raise ProdDbError("This terminal can't hide what you type") from None
-    return parse_server(text)
+
+
+def ask_server() -> Server:
+    return parse_server(ask_hidden("Neon owner's direct connection string"))
 
 
 def confirm(*lines: str) -> None:
@@ -269,38 +282,43 @@ def add_version(project: str, secret: str, value: str) -> str:
     return version
 
 
-def rotate_api_password(server: Server, project: str) -> str:
-    """Give the API a new password, and return the version of the stored URL."""
+def rotate_password(server: Server, project: str, role: str, secret: str) -> str:
+    """Give a service a new password, and return the version of the stored URL."""
     password = new_password()
-    url = server.url(API_ROLE, password, DATABASE, pooled=True)
-    with explained("Changing the API's password"):
+    url = server.url(role, password, DATABASE, pooled=True)
+    with explained(f"Changing the password of {role}"):
         # The change is committed only after the secret is stored. So a failure can't
         # leave a password that nobody has.
         with connect(server, DATABASE) as connection:
-            set_password(connection, API_ROLE, password)
-            version = add_version(project, DATABASE_SECRET, url)
+            set_password(connection, role, password)
+            version = add_version(project, secret, url)
     with explained("The URL is stored, but signing in with it"):
-        with psycopg.connect(url, connect_timeout=10, prepare_threshold=None) as api:
-            api.execute("SELECT version_num FROM alembic_version")
+        with psycopg.connect(
+            url, connect_timeout=10, prepare_threshold=None
+        ) as service:
+            service.execute("SELECT enabled FROM llm_switch")
     return version
 
 
 def setup() -> None:
     server = ask_server()
     project = find_project(DATABASE_SECRET)
+    find_project(WORKER_SECRET)
     confirm(
         f"Host:    {server.host}",
         f"Project: {project}",
         f"This creates or updates the roles and the database {DATABASE}, and gives",
-        "the API a new password. A running API can't open new connections until it is",
-        "deployed with the new secret version.",
+        "the API and the worker new passwords. Until they are deployed with the new",
+        "secret versions, neither can open a new connection.",
     )
     create_database(server)
     print("The roles and the database are ready.")
     migrate(server)
     print(f"The database is migrated, and {MIGRATOR} can't sign in.")
-    version = rotate_api_password(server, project)
+    version = rotate_password(server, project, API_ROLE, DATABASE_SECRET)
     print(f"The API's URL is stored. Set database_url_version = {version}")
+    version = rotate_password(server, project, WORKER_ROLE, WORKER_SECRET)
+    print(f"The worker's URL is stored. Set worker_database_url_version = {version}")
 
 
 def migrate_only() -> None:
@@ -323,15 +341,99 @@ def edge_key() -> None:
     print(f"The key is stored. Set edge_hmac_key_version = {version}")
 
 
-COMMANDS = {"setup": setup, "migrate": migrate_only, "edge-key": edge_key}
+def llm_key() -> None:
+    project = find_project(LLM_SECRET)
+    key = ask_hidden("Gemini API key from AI Studio").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{20,200}", key):
+        raise ProdDbError("This doesn't look like an API key")
+    confirm(f"Project: {project}", f"This stores the key in {LLM_SECRET}.")
+    version = add_version(project, LLM_SECRET, key)
+    print(f"The key is stored. Set llm_api_key_version = {version}")
+
+
+@contextmanager
+def as_migrator(server: Server) -> Iterator[psycopg.Connection]:
+    """Act as the owner of the tables. No service can write to these."""
+    with connect(server, DATABASE) as connection:
+        connection.execute(f"SET ROLE {MIGRATOR}".encode())
+        yield connection
+
+
+def switch(on: bool) -> None:
+    """Both services look at this before each call to a model (SEC-31)."""
+    server = ask_server()
+    if on:
+        confirm(f"Host: {server.host}", "This lets visitors start live runs.")
+    # Off asks nothing more. It has to be quick, and it can't do harm.
+    with explained("Changing the switch"), as_migrator(server) as connection:
+        connection.execute(
+            "INSERT INTO settings (key, value) VALUES ('llm_enabled', %s) "
+            "ON CONFLICT (key) DO UPDATE SET value = excluded.value, "
+            "updated_at = now()",
+            ("true" if on else "false",),
+        )
+    print(
+        "Live runs are on."
+        if on
+        else "Live runs are off. A running investigation stops within 10 seconds."
+    )
+
+
+def incidents() -> None:
+    try:
+        items = load_showcase()
+    except ShowcaseError as error:
+        raise ProdDbError(str(error)) from None
+    pinned = read_pins().incidents
+    if pinned != {item.id: item.manifest_sha256 for item in items}:
+        raise ProdDbError(
+            "The worker's bundles.json has other incidents than showcase.json. Run "
+            "make release-files first"
+        )
+    server = ask_server()
+    confirm(f"Host: {server.host}", f"Incidents: {', '.join(i.id for i in items)}")
+    with explained("Loading the incidents"), as_migrator(server) as connection:
+        store_incidents(connection, items)
+    print(f"{len(items)} incidents are loaded, with their answers.")
+
+
+def store_incidents(connection: psycopg.Connection, items: tuple[Item, ...]) -> None:
+    """Make the tables hold exactly these. One that already has runs can't go away."""
+    # Out of the way, because two incidents can't have the same position for a moment.
+    connection.execute("UPDATE incidents SET position = -position")
+    for position, item in enumerate(items, 1):
+        connection.execute(
+            "INSERT INTO incidents VALUES (%s, %s, %s, %s, %s) "
+            "ON CONFLICT (id) DO UPDATE SET position = excluded.position, "
+            "difficulty = excluded.difficulty, alert = excluded.alert, "
+            "manifest_sha256 = excluded.manifest_sha256",
+            (item.id, position, item.difficulty, item.alert, item.manifest_sha256),
+        )
+        connection.execute(
+            "INSERT INTO incident_answers VALUES (%s, %s) "
+            "ON CONFLICT (incident_id) DO UPDATE SET answer = excluded.answer",
+            (item.id, item.answer),
+        )
+    connection.execute("DELETE FROM incidents WHERE position < 0")
+
+
+COMMANDS: dict[str, Callable[[], None]] = {
+    "setup": setup,
+    "migrate": migrate_only,
+    "edge-key": edge_key,
+    "llm-key": llm_key,
+    "llm-off": partial(switch, False),
+    "llm-on": partial(switch, True),
+    "incidents": incidents,
+}
 
 
 def main(arguments: list[str]) -> None:
     if len(arguments) != 1 or arguments[0] not in COMMANDS:
         # Don't repeat the arguments. One of them could be a connection string.
         raise ProdDbError(
-            "Use make prod-db, make prod-migrate or make prod-edge-key. They take no "
-            "arguments. A connection string on the command line is not secret any more"
+            "Use one of the make prod-... commands. They take no arguments. A "
+            "connection string on the command line is not secret any more"
         )
     # PG* variables could send a connection elsewhere or weaken its checks.
     for name in [name for name in os.environ if name.startswith("PG")]:

@@ -244,3 +244,24 @@ prod-migrate: require-uv
 .PHONY: prod-edge-key
 prod-edge-key: require-uv
 	@$(RUN) python scripts/prod_db.py edge-key
+
+.PHONY: prod-llm-key
+prod-llm-key: require-uv
+	@$(RUN) python scripts/prod_db.py llm-key
+
+.PHONY: prod-incidents
+prod-incidents: require-uv
+	@$(RUN) python scripts/prod_db.py incidents
+
+.PHONY: prod-llm-off
+prod-llm-off: require-uv
+	@$(RUN) python scripts/prod_db.py llm-off
+
+.PHONY: prod-llm-on
+prod-llm-on: require-uv
+	@$(RUN) python scripts/prod_db.py llm-on
+
+# This only copies files into dist/. A person uploads them.
+.PHONY: release-files
+release-files: require-uv
+	@$(RUN) python scripts/showcase.py "$(RELEASE)"

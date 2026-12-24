@@ -22,14 +22,17 @@ from deploy import newest_migration
 from fake_programs import FakePrograms, Rule
 from local_postgres import STOP_SIGNALS, LocalPostgres, local_postgres
 from psycopg import sql
+from showcase import Item
 from sqlalchemy import URL
 
 from nightshift_runs.database_url import has_verified_tls, parse_database_url
+from nightshift_worker.bundles import Pins
 
 HOST = "ep-cool-darkness-123456.us-east-2.aws.neon.tech"
 OWNER, OWNER_PASSWORD = "neon_owner", "Owner-Password-Marker-1"  # noqa: S105
 OWNER_URL = f"postgresql://{OWNER}:{OWNER_PASSWORD}@{HOST}/neondb?sslmode=require"
 API, MIGRATOR = "nightshift_api", "nightshift_migrator"
+WORKER = "nightshift_worker"
 PROJECT = "example-project"
 
 
@@ -152,6 +155,12 @@ def revision(postgres: LocalPostgres) -> object:
         return connection.execute("SELECT version_num FROM alembic_version").fetchone()
 
 
+def stored_urls(fakes: FakePrograms) -> list[URL]:
+    """Return the URLs that gcloud was given, in order."""
+    text = fakes.input("gcloud").replace("postgresql://", "\npostgresql://")
+    return [parse_database_url(line) for line in text.split()]
+
+
 LOCKED = (False, False)
 
 
@@ -171,24 +180,30 @@ def test_setup_makes_everything(
     assert revision(postgres) == (newest_migration(),)
     assert role_state(postgres, MIGRATOR) == LOCKED
     assert role_state(postgres, API) == (True, True)
-    # The stored URL is the one that works.
-    stored = parse_database_url(fakes.input("gcloud"))
-    assert stored.username == API
-    assert can_log_in(postgres, API, str(stored.password), "nightshift")
-    # Neither secret is printed or given as an argument.
+    # The stored URLs are the ones that work, and each service has its own.
+    stored = stored_urls(fakes)
+    assert [url.username for url in stored] == [API, WORKER]
+    passwords = [str(url.password) for url in stored]
+    assert can_log_in(postgres, API, passwords[0], "nightshift")
+    assert can_log_in(postgres, WORKER, passwords[1], "nightshift")
+    assert not can_log_in(postgres, WORKER, passwords[0], "nightshift")
+    names = [call[4] for call in fakes.calls() if "versions" in call]
+    assert names == ["api-database-url", "worker-database-url"]
+    # No secret is printed or given as an argument.
     output = "".join(capfd.readouterr())
-    for secret in (OWNER_PASSWORD, str(stored.password)):
+    for secret in (OWNER_PASSWORD, *passwords):
         assert secret not in output
         assert not any(secret in " ".join(call) for call in fakes.calls())
     assert HOST in output
-    assert "database_url_version = 7" in output
+    assert "Set database_url_version = 7" in output
+    assert "Set worker_database_url_version = 7" in output
 
 
 def test_the_api_gets_no_more_than_it_has_locally(
     postgres: LocalPostgres, fakes: FakePrograms, answers: dict[str, str]
 ) -> None:
     prod_db.main(["setup"])
-    password = str(parse_database_url(fakes.input("gcloud")).password)
+    password = str(stored_urls(fakes)[0].password)
     with psycopg.connect(
         postgres.url(API, "nightshift"), password=password, autocommit=True
     ) as connection:
@@ -202,10 +217,9 @@ def test_setup_can_run_again(
     postgres: LocalPostgres, fakes: FakePrograms, answers: dict[str, str]
 ) -> None:
     prod_db.main(["setup"])
-    first = fakes.input("gcloud")
     prod_db.main(["setup"])
-    second = fakes.input("gcloud").removeprefix(first)
-    old, new = (str(parse_database_url(url).password) for url in (first, second))
+    urls = stored_urls(fakes)
+    old, new = (str(url.password) for url in (urls[0], urls[2]))
     assert old != new
     assert not can_log_in(postgres, API, old, "nightshift")
     assert can_log_in(postgres, API, new, "nightshift")
@@ -217,7 +231,7 @@ def test_a_secret_that_is_not_stored_changes_no_password(
 ) -> None:
     """Otherwise the running API would be locked out, and nobody has the new one."""
     prod_db.main(["setup"])
-    password = str(parse_database_url(fakes.input("gcloud")).password)
+    password = str(stored_urls(fakes)[0].password)
     fakes.add("gcloud", *gcloud(add=Rule("^secrets versions add ", code=1)))
     with pytest.raises(prod_db.ProdDbError, match="gcloud"):
         prod_db.main(["setup"])
@@ -349,7 +363,7 @@ def test_migrate_before_setup_says_what_to_run(
         prod_db.main(["migrate"])
 
 
-@pytest.mark.parametrize("command", ["setup", "migrate", "edge-key"])
+@pytest.mark.parametrize("command", ["setup", "migrate", "edge-key", "llm-on"])
 @pytest.mark.parametrize("answer", ["", "y", "no"])
 def test_nothing_happens_without_a_yes(
     postgres: LocalPostgres,
@@ -380,6 +394,96 @@ def test_the_edge_key_goes_only_to_secret_manager(
     assert key not in output
     assert PROJECT in output
     assert "edge_hmac_key_version = 7" in output
+
+
+def test_the_llm_key_goes_only_to_secret_manager(
+    fakes: FakePrograms, answers: dict[str, str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    key = answers["url"] = "made-up-" + "x" * 31
+    prod_db.main(["llm-key"])
+    assert fakes.input("gcloud") == key
+    assert fakes.calls()[-1][1:5] == ["secrets", "versions", "add", "llm-api-key"]
+    output = "".join(capfd.readouterr())
+    assert key not in output
+    assert "llm_api_key_version = 7" in output
+    for wrong in ("", "short", f"{key} {key}", OWNER_URL):
+        answers["url"] = wrong
+        with pytest.raises(prod_db.ProdDbError) as caught:
+            prod_db.main(["llm-key"])
+        assert wrong == "" or wrong not in str(caught.value)
+    assert fakes.input("gcloud") == key
+
+
+def test_the_switch_works_for_both_services(
+    postgres: LocalPostgres, fakes: FakePrograms, answers: dict[str, str]
+) -> None:
+    prod_db.main(["setup"])
+
+    def seen() -> set[object]:
+        found: set[object] = set()
+        for role in (API, WORKER):
+            with admin(postgres, "nightshift") as connection:
+                connection.execute(f"SET ROLE {role}".encode())
+                row = connection.execute("SELECT enabled FROM llm_switch").fetchone()
+                assert row is not None
+                found.add(row[0])
+        return found
+
+    assert seen() == {False}  # Nobody spends anything before the first "on".
+    prod_db.main(["llm-on"])
+    assert seen() == {True}
+    answers["confirm"] = "no"  # Off must not wait for an answer.
+    prod_db.main(["llm-off"])
+    assert seen() == {False}
+    # It needed no login of the migrator.
+    assert role_state(postgres, MIGRATOR) == LOCKED
+
+
+def item(incident_id: str, digest: str = "ab") -> Item:
+    return Item(incident_id, "easy", "{}", "{}", digest * 32, Path("unused"))
+
+
+def test_incidents_are_loaded_as_listed(
+    postgres: LocalPostgres,
+    fakes: FakePrograms,
+    answers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prod_db.main(["setup"])
+
+    def rows() -> list[tuple[object, ...]]:
+        with admin(postgres, "nightshift") as connection:
+            return connection.execute(
+                "SELECT id, position, manifest_sha256 FROM incidents "
+                "JOIN incident_answers ON incident_id = id ORDER BY position"
+            ).fetchall()
+
+    def load(*items: Item, pinned: bool = True) -> list[tuple[object, ...]]:
+        pins = {item.id: item.manifest_sha256 for item in items} if pinned else {}
+        found = Pins(release="bundles-1", incidents=pins)
+        monkeypatch.setattr(prod_db, "read_pins", lambda: found)
+        monkeypatch.setattr(prod_db, "load_showcase", lambda: items)
+        prod_db.main(["incidents"])
+        return rows()
+
+    first, second, third = "inc_0001", "inc_0002", "inc_0003"
+    a, b = "ab" * 32, "cd" * 32
+    assert load(item(first), item(second)) == [(first, 1, a), (second, 2, a)]
+    # Another order, a new hash, one more and one less, all at once.
+    now = [(third, 1, a), (first, 2, b)]
+    assert load(item(third), item(first, "cd")) == now
+    with pytest.raises(prod_db.ProdDbError, match="make release-files"):
+        load(item(second), pinned=False)
+
+    # An incident that somebody has run can't go away, and then nothing changes.
+    with admin(postgres, "nightshift") as connection:
+        connection.execute(
+            "INSERT INTO runs (id, incident_id) VALUES (%s, %s)",
+            (f"run_{'0' * 32}", first),
+        )
+    with pytest.raises(prod_db.ProdDbError, match="ForeignKeyViolation"):
+        load(item(third))
+    assert rows() == now
 
 
 def test_stops_early_if_the_secret_does_not_exist(
