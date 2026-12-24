@@ -10,6 +10,11 @@ export function App() {
       </p>
       <p className="mt-4 mb-10 font-medium">Phase 0: foundation only</p>
       <StatusPanel />
+      <p className="mt-10 text-sm text-slate-700 dark:text-slate-200">
+        Live runs will use Google&apos;s free Gemini API. Google may use the
+        text it gets to improve its products, and people may read it. All of it
+        is synthetic: it comes from a made-up shop and holds nothing about you.
+      </p>
     </main>
   );
 }
