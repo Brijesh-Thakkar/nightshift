@@ -1,0 +1,164 @@
+# Records incidents, each on its own temporary lab. The log says which step an incident
+# is at, and never what it is about. See docs/adr/0011-incidents.md.
+name: record
+
+on:
+  pull_request:
+    paths:
+      - "lab/**"
+      - ".github/workflows/record.yml"
+  workflow_dispatch:
+    inputs:
+      # The test split is left out on purpose.
+      split:
+        description: "What to record. The pilot tries each kind of problem once."
+        type: choice
+        options: [pilot, dev, validation]
+        default: pilot
+      seed:
+        description: "A whole number. Another seed gives other incidents."
+        type: number
+        default: 1
+      count:
+        description: "How many, from the first one on. 0 means all."
+        type: number
+        default: 0
+      numbers:
+        description: "Only these, for example 3,17. Then the count is ignored."
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: record-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# A pull request records three: a setting, a network problem and one without a problem.
+env:
+  SPLIT: ${{ inputs.split || 'sample' }}
+  SEED: ${{ inputs.seed || 1 }}
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # to check out the code
+    outputs:
+      numbers: ${{ steps.plan.outputs.numbers }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the lab's tools
+        run: make bootstrap-lab
+      - name: List the numbers to record
+        id: plan
+        env:
+          COUNT: ${{ inputs.count || 0 }}
+          NUMBERS: ${{ inputs.numbers }}
+        run: make lab-plan
+
+  record:
+    name: record ${{ matrix.number }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read # to check out the code
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        number: ${{ fromJSON(needs.plan.outputs.numbers) }}
+    env:
+      NUMBER: ${{ matrix.number }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the lab's tools
+        run: make bootstrap-lab
+      # Delays need this part of the kernel. The runner's image may lack it.
+      - name: Load the kernel's network emulation
+        run: |
+          if ! sudo modprobe sch_netem; then
+            sudo apt-get update
+            sudo apt-get install --yes "linux-modules-extra-$(uname -r)"
+            sudo modprobe sch_netem
+          fi
+      - name: Start the cluster, the shop, the telemetry and the load
+        run: |
+          LAB_STARTED_AT="$(date +%s)"
+          export LAB_STARTED_AT
+          make lab-up
+      - name: Record the incident
+        run: make lab-record
+      # What this shows could say what the incident is about.
+      - name: Keep pods, events and logs after a failure
+        if: failure()
+        run: |
+          mkdir -p recorded/private
+          make lab-diagnose > recorded/private/diagnose.txt 2>&1 || true
+          if [ "$SPLIT" = pilot ] || [ "$SPLIT" = sample ]; then
+            cat recorded/private/diagnose.txt
+          else
+            echo "They are in the artifact with the label."
+          fi
+      - name: Store the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-${{ matrix.number }}
+          path: recorded/bundles
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Store the label and the outcome
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: label-${{ matrix.number }}
+          path: recorded/private
+          if-no-files-found: warn
+          retention-days: 3
+      # With these, `make lab-replay` repeats the export without a cluster. They show what
+      # an incident is about, so nothing of the dataset is ever kept.
+      - name: Store the raw answers of a failed trial
+        if: ${{ always() && (env.SPLIT == 'pilot' || env.SPLIT == 'sample') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raw-${{ matrix.number }}
+          path: recorded/raw/*.zip
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Delete the cluster
+        if: always()
+        run: make lab-down
+
+  report:
+    name: report
+    needs: [plan, record]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # to check out the code
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the lab's tools
+        run: make bootstrap-lab
+      - name: Get the outcomes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: label-*
+          path: recorded
+      - name: Count the accepted and the rejected incidents
+        env:
+          NUMBERS: ${{ needs.plan.outputs.numbers }}
+        run: make lab-report

@@ -17,6 +17,7 @@ from changes import MAX_DIFF, ChangeError, ChangeLog, Kind, Role, masked, parser
 from kubectl import Kubectl, LabError, Object
 from nightshift_core.model import ChangeId
 
+KINDS = ("Deployment", "ConfigMap", "Service", "NetworkPolicy")
 NOW = datetime(2026, 12, 24, 9, 30, tzinfo=UTC)
 PASSWORD = "hunter2hunter2"  # noqa: S105  (a marker the tests search for)
 
@@ -87,7 +88,7 @@ class FakeKubectl(Kubectl):
 def cluster() -> FakeKubectl:
     fake = FakeKubectl()
     for item in items():
-        if item.group == "shop" and item.kind in ("Deployment", "ConfigMap"):
+        if item.group == "shop" and item.kind in KINDS:
             fake.store(copy.deepcopy(item.body))
     return fake
 
@@ -135,12 +136,12 @@ def test_a_config_change_sets_only_what_was_asked(
     cluster: FakeKubectl, log: ChangeLog
 ) -> None:
     before = copy.deepcopy(container(cluster, "catalog")["env"])
-    change = log.config("catalog", {"SHOP_CACHE_TTL_S": "30"})
+    change = log.config("catalog", {"SHOP_STATEMENT_TIMEOUT_MS": "900"})
     after = container(cluster, "catalog")["env"]
-    assert after == [*before, {"name": "SHOP_CACHE_TTL_S", "value": "30"}]
+    assert after == [*before, {"name": "SHOP_STATEMENT_TIMEOUT_MS", "value": "900"}]
     assert change.kind is Kind.CONFIG
-    assert "SHOP_CACHE_TTL_S" in change.summary
-    log.config("catalog", {"SHOP_CACHE_TTL_S": "60"})
+    assert "SHOP_STATEMENT_TIMEOUT_MS" in change.summary
+    log.config("catalog", {"SHOP_STATEMENT_TIMEOUT_MS": "800"})
     assert len(container(cluster, "catalog")["env"]) == len(before) + 1
 
 
@@ -316,3 +317,99 @@ def test_the_command_line_reads_every_kind_of_change() -> None:
         "list",
     ):
         assert parser().parse_args(line.split()).command == line.split()[0]
+
+
+def test_limits_are_changed_and_recorded(cluster: FakeKubectl, log: ChangeLog) -> None:
+    change = log.limits("catalog", cpu="80m")
+    limits = container(cluster, "catalog")["resources"]["limits"]
+    assert limits == {"cpu": "80m", "memory": "192Mi"}
+    assert (change.kind, change.target) == (Kind.CONFIG, "catalog")
+    assert "+            cpu: 80m" in change.diff
+    with pytest.raises(ChangeError):
+        log.limits("catalog", cpu="lots")
+
+
+def test_a_service_can_point_at_another_port(
+    cluster: FakeKubectl, log: ChangeLog
+) -> None:
+    change = log.port("payment", 8081)
+    [port] = cluster.objects["service", "shop", "payment"]["spec"]["ports"]
+    assert port == {"port": 8080, "targetPort": 8081}
+    assert (change.kind, change.target) == (Kind.CONFIG, "payment")
+    assert "+    targetPort: 8081" in change.diff
+
+
+def test_a_caller_can_be_taken_out_of_a_policy(
+    cluster: FakeKubectl, log: ChangeLog
+) -> None:
+    def callers() -> str:
+        policy = cluster.objects["networkpolicy", "shop", "cart"]
+        return json.dumps(policy["spec"]["ingress"])
+
+    assert "gateway" in callers() and "checkout" in callers()
+    change = log.disconnect("checkout", "cart")
+    assert "gateway" in callers() and "checkout" not in callers()
+    assert (change.kind, change.target) == (Kind.CONFIG, "cart")
+    with pytest.raises(ChangeError, match="isn't allowed anyway"):
+        log.disconnect("checkout", "cart")
+
+
+def test_the_stores_memory_limit_is_changed_in_its_file(
+    cluster: FakeKubectl, log: ChangeLog
+) -> None:
+    change = log.store_memory("3000kb", "volatile-lru")
+    text = cluster.objects["configmap", "shop", "redis-config"]["data"]["redis.conf"]
+    assert "\nmaxmemory 3000kb\n" in text and "maxmemory-policy volatile-lru" in text
+    assert "appendfsync always" in text
+    assert (change.kind, change.target) == (Kind.CONFIG, "redis")
+    assert "-    maxmemory 160mb" in change.diff
+
+
+def test_a_new_password_is_recorded_without_the_password(
+    cluster: FakeKubectl, log: ChangeLog
+) -> None:
+    metadata = {"name": "catalog-database", "namespace": "shop"}
+    data = {"url": "b2xk"}
+    cluster.store({"kind": "Secret", "metadata": metadata, "data": data})
+    change = log.credentials("catalog", f"postgresql://shop_catalog:{PASSWORD}@x/shop")
+    secret = cluster.objects["secret", "shop", "catalog-database"]
+    assert secret["stringData"] == {
+        "url": f"postgresql://shop_catalog:{PASSWORD}@x/shop"
+    }
+    assert (change.kind, change.target) == (Kind.CONFIG, "catalog")
+    assert "+    shop/credentials-version: '2'" in change.diff
+    for text in (PASSWORD, "b2xk", "postgresql"):
+        assert text not in change.model_dump_json()
+
+
+def test_a_migration_is_recorded_and_taken_back_if_it_fails(log: ChangeLog) -> None:
+    done: list[str] = []
+    change = log.migrate("0004_comment", "COMMENT ON TABLE x IS 'y'", done.append)
+    assert done == ["COMMENT ON TABLE x IS 'y'"]
+    assert (change.kind, change.target) == (Kind.MIGRATION, "postgres")
+    assert change.diff == "+COMMENT ON TABLE x IS 'y'"
+
+    def fail(_: str) -> None:
+        raise LabError("psql failed")
+
+    with pytest.raises(LabError):
+        log.migrate("0005_more", "SELECT 1", fail)
+    assert log.read() == [change]
+
+
+def test_a_deploy_can_change_where_readiness_is_checked(
+    cluster: FakeKubectl, log: ChangeLog
+) -> None:
+    log.deploy("cart", "0.3.1", ready_path="/other")
+    probe = container(cluster, "cart")["readinessProbe"]
+    assert probe["httpGet"]["path"] == "/other"
+
+
+def test_an_object_can_be_put_back(cluster: FakeKubectl, log: ChangeLog) -> None:
+    before = copy.deepcopy(cluster.objects["deployment", "shop", "catalog"])
+    log.deploy("catalog", "0.3.1")
+    log.limits("catalog", memory="256Mi")
+    change = log.restore(before)
+    after = cluster.objects["deployment", "shop", "catalog"]
+    assert after["spec"] == before["spec"]
+    assert (change.kind, change.target) == (Kind.DEPLOY, "catalog")

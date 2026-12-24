@@ -6,6 +6,7 @@ events at the same time, and so out of order.
 """
 
 import asyncio
+import time
 from typing import Any
 
 from fastapi import APIRouter, FastAPI
@@ -141,6 +142,9 @@ class Notifier:
             await asyncio.sleep(wait)
             return False
         self.runtime.metrics.events.add(1, {"result": "ok"})
+        # Redis starts the ID of a message with the time in milliseconds.
+        sent = int(message_id.partition("-")[0]) / 1000
+        self.runtime.metrics.delivery.record(max(0.0, time.time() - sent))
         return True
 
     async def notify(self, fields: dict[str, str]) -> None:

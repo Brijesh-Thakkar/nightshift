@@ -10,6 +10,13 @@ from lab_manifests import DEPLOY, MANIFESTS, Item, items, of_kind, one, workload
 from shop_words import revealing_words
 
 from nightshift_core.components import ComponentId
+from nightshift_shop.services.cart import CartSettings
+from nightshift_shop.services.catalog import CatalogSettings
+from nightshift_shop.services.checkout import CheckoutSettings
+from nightshift_shop.services.gateway import GatewaySettings
+from nightshift_shop.services.inventory import InventorySettings
+from nightshift_shop.services.payment import PaymentSettings
+from nightshift_shop.settings import ServiceSettings
 
 COMPONENTS = {str(item) for item in ComponentId}
 STORES = {"postgres", "redis"}
@@ -443,3 +450,25 @@ def test_only_one_notifier_runs() -> None:
     spec = one("Deployment", "notifier").body["spec"]
     assert spec["replicas"] == 1
     assert spec["strategy"] == {"type": "Recreate"}
+
+
+def test_settings_that_are_often_changed_have_a_visible_value() -> None:
+    """Then a change shows the old value too. It must equal the shop's default."""
+    found = 0
+    kinds: dict[str, type[ServiceSettings]] = {
+        "gateway": GatewaySettings,
+        "catalog": CatalogSettings,
+        "cart": CartSettings,
+        "checkout": CheckoutSettings,
+        "inventory": InventorySettings,
+        "payment": PaymentSettings,
+    }
+    for name, kind in kinds.items():
+        [box] = one("Deployment", name).containers
+        for entry in box["env"]:
+            field = kind.model_fields.get(entry["name"].removeprefix("SHOP_").lower())
+            number = entry.get("value", "").replace(".", "", 1).isdecimal()
+            if field and number and entry["name"] != "SHOP_METRIC_INTERVAL_S":
+                assert float(entry["value"]) == float(field.default), entry["name"]
+                found += 1
+    assert found >= 15

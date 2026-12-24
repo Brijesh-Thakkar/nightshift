@@ -71,7 +71,11 @@ def label() -> Json:
             {"action": "rollback_deployment", "args": {"service": "inventory"}}
         ],
         "decoy_change_ids": ["chg_a1"],
-        "impact": {"success_drop_points": 7.4, "p95_ratio": 3.1},
+        "impact": {
+            "success_drop_points": 7.4,
+            "p95_ratio": 3.1,
+            "notification_drop_points": 0.5,
+        },
         "seed": 1234,
     }
 

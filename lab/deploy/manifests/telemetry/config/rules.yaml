@@ -89,3 +89,46 @@ groups:
     annotations:
       summary: The gateway's p95 latency is above its objective.
       target: '500'
+  - record: objective:bad_ratio:rate30s
+    expr: clamp_min(1 - (sum(rate(messaging_delivery_duration_seconds_bucket{service_name="notifier",le=~"30(\\.0)?"}[30s])) or vector(0)) / sum(rate(orders_total{service_name="checkout",result="placed"}[30s])), 0)
+    labels:
+      objective: order_notification
+      service: notifier
+  - record: objective:bad_ratio:rate2m
+    expr: clamp_min(1 - (sum(rate(messaging_delivery_duration_seconds_bucket{service_name="notifier",le=~"30(\\.0)?"}[2m])) or vector(0)) / sum(rate(orders_total{service_name="checkout",result="placed"}[2m])), 0)
+    labels:
+      objective: order_notification
+      service: notifier
+  - record: objective:bad_ratio:rate1m
+    expr: clamp_min(1 - (sum(rate(messaging_delivery_duration_seconds_bucket{service_name="notifier",le=~"30(\\.0)?"}[1m])) or vector(0)) / sum(rate(orders_total{service_name="checkout",result="placed"}[1m])), 0)
+    labels:
+      objective: order_notification
+      service: notifier
+  - record: objective:bad_ratio:rate5m
+    expr: clamp_min(1 - (sum(rate(messaging_delivery_duration_seconds_bucket{service_name="notifier",le=~"30(\\.0)?"}[5m])) or vector(0)) / sum(rate(orders_total{service_name="checkout",result="placed"}[5m])), 0)
+    labels:
+      objective: order_notification
+      service: notifier
+  - record: objective:current:rate1m
+    expr: 100 * (1 - clamp_min(1 - (sum(rate(messaging_delivery_duration_seconds_bucket{service_name="notifier",le=~"30(\\.0)?"}[1m])) or vector(0)) / sum(rate(orders_total{service_name="checkout",result="placed"}[1m])), 0))
+    labels:
+      objective: order_notification
+      service: notifier
+  - alert: NotificationsLate
+    expr: objective:bad_ratio:rate2m{objective="order_notification"} > 0.1 and objective:bad_ratio:rate30s{objective="order_notification"} > 0.1
+    labels:
+      objective: order_notification
+      service: notifier
+      severity: page
+    annotations:
+      summary: Customers don't hear about their orders in time.
+      target: '99'
+  - alert: NotificationsLate
+    expr: objective:bad_ratio:rate5m{objective="order_notification"} > 0.02 and objective:bad_ratio:rate1m{objective="order_notification"} > 0.02
+    labels:
+      objective: order_notification
+      service: notifier
+      severity: ticket
+    annotations:
+      summary: Customers don't hear about their orders in time.
+      target: '99'

@@ -98,3 +98,46 @@ tests:
         exp_samples:
           - labels: objective:current:rate1m{objective="gateway_p95_latency", service="gateway"}
             value: 875
+
+  # One order a second. The notifier handles none from 5:00 to 7:00, and then all that
+  # waited. They are late, so only new ones count.
+  - interval: 5s
+    input_series:
+      - series: orders_total{service_name="checkout",result="placed"}
+        values: 0+5x180
+      - series: messaging_delivery_duration_seconds_bucket{service_name="notifier",le="30"}
+        values: 0+5x60 300x24 305+5x96
+      - series: messaging_delivery_duration_seconds_bucket{service_name="notifier",le="+Inf"}
+        values: 0+5x60 300x24 425+5x96
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NotificationsLate
+        exp_alerts: []
+      - eval_time: 6m30s
+        alertname: NotificationsLate
+        exp_alerts:
+          - exp_labels: &late_page
+              {objective: order_notification, service: notifier, severity: page}
+            exp_annotations: &late_text
+              summary: Customers don't hear about their orders in time.
+              target: "99"
+          - exp_labels: &late_ticket
+              {objective: order_notification, service: notifier, severity: ticket}
+            exp_annotations: *late_text
+      - eval_time: 8m15s
+        alertname: NotificationsLate
+        exp_alerts: []
+
+  # The notifier never handled anything, so its metric doesn't exist at all.
+  - interval: 5s
+    input_series:
+      - series: orders_total{service_name="checkout",result="placed"}
+        values: 0+5x120
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: NotificationsLate
+        exp_alerts:
+          - exp_labels: *late_page
+            exp_annotations: *late_text
+          - exp_labels: *late_ticket
+            exp_annotations: *late_text
