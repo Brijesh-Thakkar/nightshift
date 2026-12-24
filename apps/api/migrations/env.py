@@ -5,7 +5,7 @@ import os
 from alembic import context
 from sqlalchemy import URL, create_engine, pool
 
-from nightshift_api.database_url import (
+from nightshift_runs.database_url import (
     DatabaseUrlError,
     has_verified_tls,
     is_unix_socket,

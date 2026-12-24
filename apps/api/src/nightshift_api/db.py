@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
-from nightshift_api.database_url import parse_database_url
+from nightshift_runs.database_url import parse_database_url
 
 logger = logging.getLogger("nightshift_api")
 

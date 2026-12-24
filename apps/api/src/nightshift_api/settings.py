@@ -14,7 +14,7 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from nightshift_api.database_url import (
+from nightshift_runs.database_url import (
     DatabaseUrlError,
     has_verified_tls,
     parse_database_url,

@@ -23,7 +23,7 @@ from local_postgres import STOP_SIGNALS, LocalPostgres, local_postgres
 from psycopg import sql
 from sqlalchemy import URL
 
-from nightshift_api.database_url import has_verified_tls, parse_database_url
+from nightshift_runs.database_url import has_verified_tls, parse_database_url
 
 HOST = "ep-cool-darkness-123456.us-east-2.aws.neon.tech"
 OWNER, OWNER_PASSWORD = "neon_owner", "Owner-Password-Marker-1"  # noqa: S105

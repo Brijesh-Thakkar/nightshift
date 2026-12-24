@@ -30,7 +30,7 @@ from local_postgres import STOP_SIGNALS, clean_environment, signals_held
 from psycopg import sql
 from sqlalchemy import URL
 
-from nightshift_api.database_url import DatabaseUrlError, parse_database_url
+from nightshift_runs.database_url import DatabaseUrlError, parse_database_url
 
 DATABASE = "nightshift"
 API_ROLE = "nightshift_api"
