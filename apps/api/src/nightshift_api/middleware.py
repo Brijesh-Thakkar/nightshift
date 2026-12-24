@@ -10,7 +10,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from nightshift_api.errors import ErrorCode, error_response
-from nightshift_runs.logs import current_request_id
+from nightshift_runs.logs import current_request_id, current_run_id
 
 logger = logging.getLogger("nightshift_api")
 
@@ -38,6 +38,7 @@ class RequestMiddleware:
             await send(message)
 
         token = current_request_id.set(request_id)
+        run_token = current_run_id.set(None)  # A route may set it.
         start = time.perf_counter()
         try:
             await self.app(scope, receive, send_with_id)
@@ -65,6 +66,7 @@ class RequestMiddleware:
                     "duration_ms": round((time.perf_counter() - start) * 1000, 1),
                 },
             )
+            current_run_id.reset(run_token)
             current_request_id.reset(token)
 
 

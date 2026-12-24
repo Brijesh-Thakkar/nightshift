@@ -16,6 +16,13 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     UNAVAILABLE = "unavailable"
+    RUNS_OFF = "runs_off"
+    UNKNOWN_INCIDENT = "unknown_incident"
+    CHALLENGE_FAILED = "challenge_failed"
+    KEY_REUSED = "key_reused"
+    ALREADY_RUNNING = "already_running"
+    VISITOR_LIMIT = "visitor_limit"
+    DAILY_LIMIT = "daily_limit"
     INTERNAL_ERROR = "internal_error"
 
 

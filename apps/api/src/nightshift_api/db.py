@@ -22,6 +22,12 @@ class DatabaseUnavailableError(RuntimeError):
     """The database can't be used. The message never says why."""
 
 
+def unavailable(error: Exception) -> DatabaseUnavailableError:
+    # Only the type: the message can hold the host, user and query.
+    logger.warning("database unavailable", extra={"error_type": type(error).__name__})
+    return DatabaseUnavailableError("database unavailable")
+
+
 class Database:
     def __init__(self, url: SecretStr) -> None:
         self.engine = create_async_engine(
@@ -47,6 +53,15 @@ class Database:
             await connection.execute(text("SET LOCAL statement_timeout = '2s'"))
             yield connection
 
+    @asynccontextmanager
+    async def work(self) -> AsyncIterator[AsyncConnection]:
+        """A transaction that says only that the database can't be used, if so."""
+        try:
+            async with self.transaction() as connection:
+                yield connection
+        except (SQLAlchemyError, OSError) as error:
+            raise unavailable(error) from None
+
     async def read_schema_revision(self) -> str:
         """Return the migration revision, which also proves the database works."""
         try:
@@ -55,11 +70,7 @@ class Database:
                     text("SELECT version_num FROM public.alembic_version")
                 )
         except (SQLAlchemyError, OSError) as error:
-            # Only the type: the message can hold the host, user and query.
-            logger.warning(
-                "database unavailable", extra={"error_type": type(error).__name__}
-            )
-            raise DatabaseUnavailableError("database unavailable") from None
+            raise unavailable(error) from None
         if not isinstance(revision, str):
             raise DatabaseUnavailableError("database unavailable")
         return revision
