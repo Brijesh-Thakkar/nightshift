@@ -60,6 +60,36 @@ def test_a_run_becomes_a_split_that_the_scoring_can_load(
         get("77", root, fetch(made))
 
 
+def raw_place(folder: Path) -> Path:
+    """Where the raw answers of the rejected incident are in the download."""
+    outcome = json.loads(only(folder, "label-1/outcomes/*").read_text(encoding="utf-8"))
+    place = folder / f"raw-{outcome['number']}" / f"{outcome['number']}.zip"
+    place.parent.mkdir()
+    return place
+
+
+def test_raw_answers_get_a_place_of_their_own(made: Path, tmp_path: Path) -> None:
+    root = tmp_path / "bundles"
+    text = get("77", root, fetch(made, lambda f: raw_place(f).write_bytes(b"raw")))
+    [stored] = (root / "raw").iterdir()
+    assert stored.read_bytes() == b"raw" and stored.name.startswith("77-")
+    assert f"make lab-replay RAW=bundles/raw/{stored.name}" in text
+
+
+def test_a_raw_file_that_is_too_large_or_a_link_is_refused(
+    made: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    edits: list[Callable[[Path], object]] = [
+        lambda f: raw_place(f).symlink_to("/etc/hostname"),
+        lambda f: raw_place(f).write_bytes(b"raw"),
+        lambda f: raw_place(f),
+    ]
+    monkeypatch.setattr("bundles_get.MAX_RAW_BYTES", 2)
+    for edit in edits:
+        with pytest.raises(DownloadError, match=r"zip"):
+            get("77", tmp_path / "bundles", fetch(made, edit))
+
+
 def only(folder: Path, pattern: str) -> Path:
     [path] = folder.glob(pattern)
     return path

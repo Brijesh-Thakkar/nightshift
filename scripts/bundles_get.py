@@ -8,6 +8,7 @@ reaches bundles/ before everything in the download was checked:
 - bundles/<split>/<incident_id>/            the bundle
 - bundles/<split>/labels/<incident_id>.json the label
 - bundles/rejected/<run>-<number>.json      why an incident was not used
+- bundles/raw/<run>-<number>.zip            the raw answers of a trial that failed
 """
 
 import argparse
@@ -31,6 +32,8 @@ ROOT = Path(__file__).resolve().parent.parent
 REJECTED = "rejected"
 SPLITS = ("dev", "validation", "pilot", "sample")
 MAX_FILE_BYTES = 64 * 1024
+RAW = "raw"
+MAX_RAW_BYTES = 40_000_000
 
 
 class DownloadError(Exception):
@@ -43,6 +46,7 @@ class Found:
     outcome_file: Path
     bundle: Path | None = None
     label: Path | None = None
+    raw: Path | None = None
 
 
 def download(run_id: str, folder: Path) -> None:
@@ -56,11 +60,15 @@ def download(run_id: str, folder: Path) -> None:
         raise DownloadError("gh could not download the artifacts, see above")
 
 
-def read(path: Path) -> bytes:
+def check_file(path: Path, most: int) -> None:
     if path.is_symlink() or not path.is_file():
         raise DownloadError(f"{path.name} is missing or not a regular file")
-    if path.stat().st_size > MAX_FILE_BYTES:
+    if path.stat().st_size > most:
         raise DownloadError(f"{path.name} is too large")
+
+
+def read(path: Path) -> bytes:
+    check_file(path, MAX_FILE_BYTES)
     return path.read_bytes()
 
 
@@ -84,6 +92,12 @@ def check(folder: Path) -> list[Found]:
         if outcome.split not in SPLITS:
             raise DownloadError("an outcome names a split that isn't recorded")
         if outcome.incident_id is None:
+            number = outcome.number
+            raw = folder / f"raw-{number}" / f"{number}.zip"
+            if raw.parent.exists():
+                check_file(raw, MAX_RAW_BYTES)
+                found.append(Found(outcome, path, raw=raw))
+                continue
             found.append(Found(outcome, path))
             continue
         name = outcome.incident_id
@@ -116,6 +130,8 @@ def store(found: list[Found], root: Path, run_id: str) -> None:
         if item.bundle is None or item.label is None:
             name = f"{run_id}-{item.outcome.number}.json"
             moves.append((item.outcome_file, root / REJECTED / name))
+            if item.raw is not None:
+                moves.append((item.raw, root / RAW / f"{run_id}-{item.raw.name}"))
             continue
         split = root / item.outcome.split
         moves.append((item.bundle, split / item.bundle.name))
@@ -136,9 +152,15 @@ def get(run_id: str, root: Path, fetch: Callable[[str, Path], None] = download) 
         found = check(folder)
         store(found, root, run_id)
     accepted = sum(item.outcome.accepted for item in found)
+    repeat = "".join(
+        f"\nRepeat: make lab-replay RAW={root.name}/{RAW}/{run_id}-{item.raw.name}"
+        for item in found
+        if item.raw is not None
+    )
     return (
         f"{accepted} incidents are in {root.name}/, and every hash is right. "
         f"{len(found) - accepted} were rejected, see {root.name}/{REJECTED}/."
+        f"{repeat}"
     )
 
 
