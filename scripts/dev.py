@@ -21,7 +21,7 @@ from dev_api import (
 )
 from local_postgres import ROOT, signals_held
 
-from nightshift_api.logs import configure_logging
+from nightshift_runs.logs import configure_logging
 
 EDGE = ROOT / "apps" / "edge"
 WRANGLER = ROOT / "node_modules" / "wrangler" / "bin" / "wrangler.js"

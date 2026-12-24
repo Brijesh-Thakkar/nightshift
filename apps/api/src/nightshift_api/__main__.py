@@ -6,7 +6,7 @@ import re
 import uvicorn
 
 from nightshift_api.app import create_app
-from nightshift_api.logs import configure_logging
+from nightshift_runs.logs import configure_logging
 
 
 def read_port() -> int:

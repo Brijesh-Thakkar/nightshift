@@ -15,9 +15,9 @@ from sqlalchemy.exc import DBAPIError
 
 from nightshift_api.app import create_app
 from nightshift_api.db import Database
-from nightshift_api.logs import JsonFormatter
 from nightshift_api.policy import Policy, access
 from nightshift_api.settings import Settings
+from nightshift_runs.logs import JsonFormatter
 
 HEAD_REVISION = "0001"
 EDGE = EdgeSigner(bytes.fromhex("ab" * 32))

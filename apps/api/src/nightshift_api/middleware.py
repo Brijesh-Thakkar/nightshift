@@ -10,7 +10,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from nightshift_api.errors import ErrorCode, error_response
-from nightshift_api.logs import current_request_id
+from nightshift_runs.logs import current_request_id
 
 logger = logging.getLogger("nightshift_api")
 

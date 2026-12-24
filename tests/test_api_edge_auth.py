@@ -23,9 +23,9 @@ from starlette.types import Message, Scope
 
 from nightshift_api.app import create_app
 from nightshift_api.db import Database
-from nightshift_api.logs import JsonFormatter
 from nightshift_api.policy import Policy, access
 from nightshift_api.settings import Settings
+from nightshift_runs.logs import JsonFormatter
 
 KEY, OLD_KEY, WRONG_KEY = "ab" * 32, "cd" * 32, "ef" * 32
 STATUS = "/api/v1/status"

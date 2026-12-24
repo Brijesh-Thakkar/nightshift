@@ -15,8 +15,8 @@ from local_postgres import STOP_SIGNALS, local_postgres, remove_leftovers
 from pydantic import SecretStr
 
 from nightshift_api.app import create_app
-from nightshift_api.logs import configure_logging
 from nightshift_api.settings import Environment, Settings
+from nightshift_runs.logs import configure_logging
 
 HOST = "127.0.0.1"
 PORT = 8000
