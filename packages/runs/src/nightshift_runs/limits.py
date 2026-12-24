@@ -16,7 +16,7 @@ DAILY_BUDGET_NANO = 1_000_000_000
 RUN_REQUESTS = 30
 
 # A lease is renewed every few seconds. After a crash, somebody else may go on when it
-# ends. Cloud Tasks waits longer than this before it tries again (infra/queue.tf).
+# ends. Cloud Tasks waits longer than this before it tries again (infra/worker.tf).
 LEASE = timedelta(seconds=60)
 HEARTBEAT_S = 3.0
 # The off switch must work within 10 seconds (SEC-31). A worker that hasn't been able
